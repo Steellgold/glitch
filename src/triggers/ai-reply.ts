@@ -65,7 +65,7 @@ export const aiReplyTrigger = Effect.all([
 
       if (yield* (yield* OpenRouterQuota).isExhausted) {
         if (isBloop) return;
-        const reply = yield* tryDiscord(() => message.reply(NO_QUOTA_REPLY));
+        const reply = yield* tryDiscord(() => message.reply({ content: NO_QUOTA_REPLY, allowedMentions: { parse: [] } }));
         yield* Effect.logInfo("Context: no AI (OpenRouter quota exhausted)");
         yield* Effect.logInfo(`Reply: ${JSON.stringify(reply.content)}`);
         yield* Effect.logInfo(`Reply finished in ${String((yield* Clock.currentTimeMillis) - startedAt)}ms`);
