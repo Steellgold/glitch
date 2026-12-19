@@ -1,1 +1,0 @@
-DROP TABLE "discord_config" CASCADE;

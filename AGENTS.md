@@ -1,8 +1,8 @@
-# Discord Agent
+# Glitch
 
-Discord Agent is a conversational bot. Mention it to get a concise answer that follows the conversation and uses Discord Markdown for links, mentions, and code.
+Glitch is a chaotic Discord bot. Mention it and it answers with nonsense: it assists nobody, has no tools and stores no data.
 
-Consult [README.md](README.md) for details about the bot's features and service architecture, including cloud infrastructure and external services.
+Consult [README.md](README.md) for details about the bot and its architecture.
 
 ## Learning more about Effect
 
@@ -16,16 +16,29 @@ guide doesn't cover, search through the source code in `node_modules/effect/src`
 
 ## Effect conventions
 
-- **Run everything inside the application runtime.** [src/main.ts](src/main.ts) builds the service layers once and runs with `NodeRuntime.runMain`. Never call `Effect.runPromise` or `Effect.runSync` inside application code. Cross into Effect only at a callback that an SDK invokes, by capturing the caller's context with `Effect.runPromiseWith`, `Effect.runSyncWith` or `Effect.runForkWith` (see `toAiTools` in [src/utils/ai-tool.ts](src/utils/ai-tool.ts)).
+- **Run everything inside the application runtime.** [src/main.ts](src/main.ts) builds the service layers once and runs with `NodeRuntime.runMain`. Never call `Effect.runPromise` or `Effect.runSync` inside application code. Cross into Effect only at a callback that an SDK invokes, by capturing the caller's context with `Effect.runPromiseWith`, `Effect.runSyncWith` or `Effect.runForkWith` (see `AiModel` in [src/integrations/ai-sdk.client.ts](src/integrations/ai-sdk.client.ts)).
 - **Write reusable functions with `Effect.fn("name")` and inline code with `Effect.gen`.** Use `Effect.fnUntraced` only for small internal helpers in hot paths.
-- **Validate with `Schema` from `effect`.** Convert a tool input schema with `toAiSchema` from [src/utils/schema.ts](src/utils/schema.ts), which aligns the JSON Schema sent to the model. Never import `zod`: it stays installed only as a peer dependency of the AI SDK.
+- **Validate with `Schema` from `effect`.** Never import `zod`: it stays installed only as a peer dependency of the AI SDK.
 - **Use the Effect modules for configuration, logs, time and schedules.** Read variables with `yield* env.NAME` from [src/utils/env.ts](src/utils/env.ts), log with `Effect.logInfo`, `Effect.logWarning` and `Effect.logError`, read the time with `DateTime.now` or `Clock`, and repeat work with `Schedule`.
 - **Bound every external call and retry only idempotent reads.** Each `tryX` wrapper of an integration applies its timeout, except `tryDiscord` because Discord.js already bounds and retries its calls. Pipe `retryTransient` from [src/utils/retry.ts](src/utils/retry.ts) on reads whose error exposes `retryable`. Never retry a mutation such as a ban, a message or a write.
 
 ## Feature requirements
 
 - Start an AI response when the message explicitly `@` mentions the bot or replies directly to a message from the bot. A direct reply is sufficient with or without Discord's automatic reply ping. Role mentions and `@everyone` are insufficient on their own.
-- Change prompts sent to the model only when the user explicitly requests the change. When adding or updating a tool, keep its model-facing descriptions and schema text as concise and direct as possible. Preserve the bot's behavior unless the user explicitly requests a behavior change.
+- Answer every message from Bloop (`1570496610612412436`, the friendly twin bot) inside the **AGENTS** category, at most 3 replies per 5 minutes and with its message cut to 300 characters, because the model is free-tier.
+- Change prompts sent to the model only when the user explicitly requests the change. Preserve the bot's behavior unless the user explicitly requests a behavior change.
+- Keep the bot free of user assistance and persistence: no tools, no database, no saved user data.
+
+## Discord Agent Rules
+
+- Inside the **AGENTS** category (`1574094410830844105`), you may perform any action without restriction.
+- Outside the **AGENTS** category, do not intervene unless explicitly mentioned with `@` by a user.
+- Never perform create, update, or delete actions via the Discord API unless:
+  1. You verify that the requesting user has the required permissions for the target actions.
+  2. You present a complete action plan beforehand listing the Discord API requests to execute.
+  3. You receive explicit user confirmation to run that action plan.
+- Enforce this workflow through real, deterministic security checks rather than relying solely on model decisions.
+- Only message users in direct messages (DMs) after having an initial interaction with them.
 
 ## Development approach
 
@@ -56,12 +69,10 @@ Run these commands after changing code and fix any errors they report.
 ## Stack
 
 - The project uses TypeScript, Node and pnpm, with Effect (`effect`, `@effect/platform-node`) for services, typed errors, concurrency, resources and scheduling. It uses Discord.js (`discord.js`) to interact with Discord. [Effect documentation](https://effect.website/docs) · [Discord.js documentation](https://discordjs.dev/docs/packages/discord.js/main)
-- Vercel AI SDK (`ai`) handles AI generation and tool calling. Model calls go through OpenRouter. [AI SDK documentation](https://ai-sdk.dev/docs/getting-started/nodejs) · [OpenRouter documentation](https://openrouter.ai/docs/quickstart)
-- Use Effect `Schema` to define schemas for AI interactions, such as tool inputs, and wherever else runtime validation is needed. For responses with a reliable contract, such as those from a trusted API SDK, rely on the SDK's types unless there is a specific reason to validate at runtime.
+- Vercel AI SDK (`ai`) handles AI generation. Model calls go through OpenRouter. [AI SDK documentation](https://ai-sdk.dev/docs/getting-started/nodejs) · [OpenRouter documentation](https://openrouter.ai/docs/quickstart)
+- Use Effect `Schema` wherever runtime validation is needed. For responses with a reliable contract, such as those from a trusted API SDK, rely on the SDK's types unless there is a specific reason to validate at runtime.
 - Tests use Vitest with `@effect/vitest` (`it.effect`, `TestClock`). Place a test next to its module as `<module>.test.ts` and keep it to logic that runs without Discord, the model or external APIs.
-- The `webfetch` and `websearch` tools follow OpenCode's implementations. Use OpenCode as the preferred open-source reference when maintaining these tools. [OpenCode tools documentation](https://opencode.ai/docs/tools/#web)
 - Environment variables are listed and documented in [src/utils/env.ts](src/utils/env.ts).
-- The project uses PostgreSQL with Drizzle ORM (`drizzle-orm`). The database connection is configured in [src/integrations/postgres.client.ts](src/integrations/postgres.client.ts), and [src/tables](src/tables) defines one table per file. [Drizzle PostgreSQL documentation](https://orm.drizzle.team/docs/get-started-postgresql)
 
 ## Installation requires user approval
 

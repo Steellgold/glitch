@@ -23,18 +23,12 @@ export class DiscordClient extends Context.Service<DiscordClient, Client>()("dis
     Effect.sync(() => new Client({
       intents: [
         GatewayIntentBits.Guilds,
-        GatewayIntentBits.GuildMembers,
-        GatewayIntentBits.GuildVoiceStates,
         GatewayIntentBits.GuildMessages,
-        GatewayIntentBits.GuildMessageReactions,
-        GatewayIntentBits.DirectMessages,
         GatewayIntentBits.MessageContent,
-        GatewayIntentBits.GuildScheduledEvents,
       ],
       partials: [
         Partials.Channel,
         Partials.Message,
-        Partials.Reaction,
       ],
     })),
     (client) => Effect.promise(() => client.destroy()),

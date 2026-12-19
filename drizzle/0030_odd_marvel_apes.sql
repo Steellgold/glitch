@@ -1,1 +1,0 @@
-ALTER TABLE "scheduled_task" ADD COLUMN "updated_by_at" timestamp DEFAULT (now() at time zone 'UTC') NOT NULL;

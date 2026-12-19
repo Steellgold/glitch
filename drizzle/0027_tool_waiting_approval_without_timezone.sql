@@ -1,1 +1,0 @@
-ALTER TABLE "tool_waiting_approval" ALTER COLUMN "expires_at" SET DATA TYPE timestamp USING ("expires_at" AT TIME ZONE 'UTC');
