@@ -8,6 +8,7 @@ export const discordPresenceTrigger = Effect.all([
     eventName: "clientReady",
     handler: (readyClient) => Effect.gen(function* () {
       readyClient.user.setPresence({
+        status: "dnd",
         activities: [{ name: "Custom Status", type: ActivityType.Custom, state: "🫠 Demandez à quelqu'un d'autre" }],
       });
       yield* Effect.logInfo(`Discord bot successfully started!! Logged in as ${readyClient.user.tag}`);
