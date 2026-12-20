@@ -14,8 +14,8 @@ const MAX_LENGTH = 2000;
 /** Sprinkle glitch pixels between the words of a reply: a few in most messages, a message drowned in them from time to time */
 export const addGlitchPixels = (text: string, random: () => number): string => {
   // Choose how glitched this message is:
-  const isHeavy = random() < 0.15;
-  const gapChance = isHeavy ? 0.9 : 0.35;
+  const isHeavy = random() < 0.06;
+  const gapChance = isHeavy ? 0.7 : 0.12;
   const maxRunLength = isHeavy ? 4 : 2;
 
   // Count the glitches the model already wrote against the cap:

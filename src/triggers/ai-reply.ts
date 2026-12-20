@@ -231,6 +231,7 @@ export const aiReplyTrigger = Effect.all([
       // Rewrite emoji names to Discord syntax, keep the first of adjacent emojis, drop unknown emoji names and native emojis and the leading bot name, and keep everything on one line:
       const cleanedText = result.text
         .replace(/(?:<a?:|:)?((?:glitch|meme)_[a-z_]+)(?::\d+>|:)?/gu, (_match, name: string) => findEmojiTag(name))
+        .replace(/:?(?:glitch|meme)_(?![a-z])/gu, "")
         .replace(/(<:(?:glitch|meme)_[a-z_]+:\d+>)(?:\s*<:(?:glitch|meme)_[a-z_]+:\d+>)+/gu, "$1")
         .replace(/\p{Extended_Pictographic}\uFE0F?/gu, "")
         .replace(/\s*\n+\s*/gu, " ")
