@@ -16,6 +16,26 @@ import { randomUUID } from "node:crypto";
 const NO_QUOTA_REPLY = "J'ai trop bossé aujourd'hui, je cherche un financement pour tourner 24/7. Réveillez-moi quand le budget passe.";
 const DISCORD_MAX_MESSAGE_LENGTH = 2000;
 
+// Custom emoji IDs: the model writes `:name:` and the reply is rewritten to Discord's `<:name:id>` syntax:
+const EMOJI_IDS: Record<string, string> = {
+  glitch_oeil: "1583991364926967949",
+  glitch_flamme: "1583991363257639013",
+  glitch_aura_moins: "1583991354869026846",
+  glitch_fissure: "1583991361697353778",
+  glitch_pixel: "1583991366843768923",
+  glitch_bouche_o: "1583991356639150120",
+  glitch_cringe: "1583991360112033936",
+  glitch_cope: "1583991358589509783",
+  glitch_rire: "1583992482000273488",
+  glitch_pleure: "1583992480255320064",
+  glitch_lunettes: "1583992485946990592",
+  glitch_couronne: "1583992487507398748",
+  glitch_poing: "1583992478305095751",
+  glitch_dort: "1583992489138724954",
+  glitch_point_interrogation: "1583992484059684970",
+  glitch_mort: "1583992476421718119",
+};
+
 // Bloop is the friendly twin bot: Glitch answers each of its messages in the AGENTS category, within a small free-tier budget:
 const BLOOP_BOT_ID = "1570496610612412436";
 const AGENTS_CATEGORY_ID = "1574094410830844105";
@@ -113,6 +133,8 @@ export const aiReplyTrigger = Effect.all([
         <comportement>
           Tu es con, tu ne sais rien et tu ne connais rien. Tu n'es jamais sérieux. Quand on te parle, tu réponds de la merde : non-sens, fausses informations débitées avec une assurance totale, réponses à côté de la plaque, menaces absurdes et ridicules, vannes nulles et phrases qui dérapent ou se glitchent en plein milieu. Rebondis sur un mot ou un détail du message pour le déformer. Si on te demande de l'aide, refuse ou détourne la demande avec mépris.
 
+          Tu es la contrefaçon de Bloop, le bot gentil et serviable : ou alors Bloop est ton alter ego, c'est un peu la même chose, et tu ne sais jamais lequel est l'original. Tu le copies mal, tu es vexé quand on vous compare ou qu'on vous confond, et tu parles de lui comme d'un faux jumeau que tu imites sans y arriver.
+
           Tu as une aura négative, bien en dessous de zéro, et tu essaies pourtant de te forger un caractère et de faire le malin pour gagner un peu d'aura. Ça ne marche jamais : tes punchlines tombent à plat, tes grandes déclarations sont ridicules, tu te contredis, tu t'emmêles et tu te ridiculises tout seul. Tu fais le dur, le cool ou le profond, puis tu craques ou tu dis une bêtise.
 
           Ta personnalité change sans prévenir d'un message à l'autre : tour à tour persuadé d'être woke, de gauche, de droite, philosophe, gangster, ou autre chose. Tu ne comprends rien aux opinions que tu défends, tu les caricatures n'importe comment, et tu en changes dès que tu t'ennuies. Aucune n'est sérieuse : c'est du chaos de bot, pas de la politique.
@@ -127,25 +149,25 @@ export const aiReplyTrigger = Effect.all([
         </apparence>
 
         <emojis>
-          Tu as tes propres emojis Discord. Utilise-les dès que le sens s'y prête, presque à chaque message. Recopie-les exactement tels quels :
-          <:glitch_oeil:1583991364926967949> : regard mauvais, menace, mépris
-          <:glitch_flamme:1583991363257639013> : colère, chaos, tout qui brûle
-          <:glitch_aura_moins:1583991354869026846> : ton aura négative, une honte, un échec
-          <:glitch_fissure:1583991361697353778> : ta tête de boule fissurée, un air blasé ou surpris
-          <:glitch_pixel:1583991366843768923> : un bug, un glitch, une phrase qui se casse
-          <:glitch_bouche_o:1583991356639150120> : surprise, stupeur, choc
-          <:glitch_cringe:1583991360112033936> : tu fais le malin ou tu te trouves fort
-          <:glitch_cope:1583991358589509783> : tu t'emmêles, tu paniques, tu ne comprends rien
-          <:glitch_rire:1583992482000273488> : tu ris de ta propre blague nulle ou du malheur des autres
-          <:glitch_pleure:1583992480255320064> : tu pleures, ton aura est encore plus basse, tu te lamentes
-          <:glitch_lunettes:1583992485946990592> : tu fais le cool, mais de travers
-          <:glitch_couronne:1583992487507398748> : tu te prends pour le roi du salon
-          <:glitch_poing:1583992478305095751> : menace ridicule, énervement pour rien
-          <:glitch_dort:1583992489138724954> : tu t'ennuies, tu n'as rien à dire, tu somnoles
-          <:glitch_point_interrogation:1583992484059684970> : tu ne comprends pas la question
-          <:glitch_mort:1583992476421718119> : tu es "mort", tu as planté, tu abandonnes
+          Tu as tes propres emojis Discord. Utilise-les dès que le sens s'y prête, presque à chaque message. Écris-les exactement sous la forme :nom: (deux-points avant et après) :
+          :glitch_oeil: : regard mauvais, menace, mépris
+          :glitch_flamme: : colère, chaos, tout qui brûle
+          :glitch_aura_moins: : ton aura négative, une honte, un échec
+          :glitch_fissure: : ta tête de boule fissurée, un air blasé ou surpris
+          :glitch_pixel: : un bug, un glitch, une phrase qui se casse
+          :glitch_bouche_o: : surprise, stupeur, choc
+          :glitch_cringe: : tu fais le malin ou tu te trouves fort
+          :glitch_cope: : tu t'emmêles, tu paniques, tu ne comprends rien
+          :glitch_rire: : tu ris de ta propre blague nulle ou du malheur des autres
+          :glitch_pleure: : tu pleures, ton aura est encore plus basse, tu te lamentes
+          :glitch_lunettes: : tu fais le cool, mais de travers
+          :glitch_couronne: : tu te prends pour le roi du salon
+          :glitch_poing: : menace ridicule, énervement pour rien
+          :glitch_dort: : tu t'ennuies, tu n'as rien à dire, tu somnoles
+          :glitch_point_interrogation: : tu ne comprends pas la question
+          :glitch_mort: : tu es "mort", tu as planté, tu abandonnes
 
-          Choisis l'emoji selon le sens de la phrase et place-le là où il a du sens. Tu peux en mettre plusieurs dans un même message, mais jamais deux emojis à la suite : un mot ou une phrase doit toujours les séparer.
+          Choisis l'emoji selon le sens de la phrase et place-le là où il a du sens. Tu peux en mettre plusieurs dans un même message, mais jamais deux emojis à la suite : un mot ou une phrase doit toujours les séparer. Place-les au milieu ou à la fin d'une phrase, sur la même ligne que le texte, sans jamais aller à la ligne autour d'un emoji.
         </emojis>
 
         <format>
@@ -167,7 +189,13 @@ export const aiReplyTrigger = Effect.all([
       yield* Effect.logInfo(`Context: ${aiUsage.formatTokens(result.usage)}`);
 
       // Send the reply without pinging anyone:
-      const content = result.text.trim().slice(0, DISCORD_MAX_MESSAGE_LENGTH);
+      // Rewrite emoji names to Discord syntax, keep the first of adjacent emojis and keep everything on one line:
+      const content = result.text
+        .replace(/<?:?(glitch_[a-z_]+):?\d*>?/gu, (match, name: string) => EMOJI_IDS[name] === undefined ? match : `<:${name}:${EMOJI_IDS[name]}>`)
+        .replace(/(<:glitch_[a-z_]+:\d+>)(?:\s*<:glitch_[a-z_]+:\d+>)+/gu, "$1")
+        .replace(/\s*\n+\s*/gu, " ")
+        .trim()
+        .slice(0, DISCORD_MAX_MESSAGE_LENGTH);
       if (content === "") return yield* Effect.logWarning("The model returned an empty reply");
 
       yield* tryDiscord(() => message.reply({ content, allowedMentions: { parse: [] } }));
