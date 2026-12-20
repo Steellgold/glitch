@@ -51,6 +51,7 @@ export const findEmojiTag = (name: string): string => {
 const STICKER_IDS: Record<string, string> = {
   meme_six_seven: "1584159943207157830",
   glitch_couronne: "1584161150554079404",
+  meme_ratio: "1584162769484386375",
 };
 
 /** Stickers to attach to a reply that contains the emojis they are tied to */

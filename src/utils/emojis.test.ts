@@ -26,6 +26,10 @@ describe("findStickerIds", () => {
     expect(findStickerIds(`Je suis le roi ${findEmojiTag("glitch_couronne")}`)).toEqual(["1584161150554079404"]);
   });
 
+  it("returns the sticker tied to the ratio emoji", () => {
+    expect(findStickerIds(`Ratio ${findEmojiTag("meme_ratio")}`)).toEqual(["1584162769484386375"]);
+  });
+
   it("returns nothing without a tied emoji", () => {
     expect(findStickerIds("salut")).toEqual([]);
   });
