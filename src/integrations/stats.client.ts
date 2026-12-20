@@ -24,6 +24,8 @@ export type AiRequestRecord = {
   /** Token counts, null when the provider did not report them or the request failed */
   inputTokens: number | null;
   outputTokens: number | null;
+  /** Neurons spent (Cloudflare only, estimated from the token counts), null otherwise */
+  neurons: number | null;
   latencyMs: number;
   /** Short failure description, null on success */
   error: string | null;
@@ -43,6 +45,7 @@ export type StatsSummaryRow = {
   input_tokens: number;
   output_tokens: number;
   total_tokens: number;
+  neurons: number;
   avg_latency_ms: number;
 };
 
@@ -54,6 +57,7 @@ export type StatsRequestRow = {
   success: number;
   input_tokens: number | null;
   output_tokens: number | null;
+  neurons: number | null;
   latency_ms: number;
   error: string | null;
 };
@@ -88,13 +92,16 @@ export const makeAiStats = (path: string) => Effect.acquireRelease(
       CREATE INDEX IF NOT EXISTS ai_requests_created_at ON ai_requests (created_at);
       CREATE INDEX IF NOT EXISTS ai_requests_provider ON ai_requests (provider);
     `);
+    // Add the neurons column to databases created before it existed:
+    const columns = database.prepare("PRAGMA table_info(ai_requests)").all();
+    if (!columns.some((column) => column.name === "neurons")) database.exec("ALTER TABLE ai_requests ADD COLUMN neurons REAL");
     return database;
   }),
   (database) => Effect.sync(() => database.close()),
 ).pipe(Effect.map((database) => AiStats.of({
   record: (entry) => tryStats("record a request", () => {
-    database.prepare("INSERT INTO ai_requests (created_at, provider, sdk, model, success, input_tokens, output_tokens, latency_ms, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .run(entry.createdAt, entry.provider, entry.sdk, entry.model, entry.success ? 1 : 0, entry.inputTokens, entry.outputTokens, entry.latencyMs, entry.error);
+    database.prepare("INSERT INTO ai_requests (created_at, provider, sdk, model, success, input_tokens, output_tokens, neurons, latency_ms, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(entry.createdAt, entry.provider, entry.sdk, entry.model, entry.success ? 1 : 0, entry.inputTokens, entry.outputTokens, entry.neurons, entry.latencyMs, entry.error);
   }),
 
   summary: ({ period, provider }) => tryStats("read the summary", () => database.prepare(`
@@ -109,6 +116,7 @@ export const makeAiStats = (path: string) => Effect.acquireRelease(
       COALESCE(SUM(input_tokens), 0) AS input_tokens,
       COALESCE(SUM(output_tokens), 0) AS output_tokens,
       COALESCE(SUM(input_tokens), 0) + COALESCE(SUM(output_tokens), 0) AS total_tokens,
+      COALESCE(SUM(neurons), 0) AS neurons,
       CAST(AVG(latency_ms) AS INTEGER) AS avg_latency_ms
     FROM ai_requests
     WHERE (? IS NULL OR provider = ?)
@@ -119,7 +127,7 @@ export const makeAiStats = (path: string) => Effect.acquireRelease(
   requests: ({ provider, limit }) => tryStats("read the requests", () => database.prepare(`
     SELECT
       strftime('%Y-%m-%dT%H:%M:%SZ', created_at / 1000, 'unixepoch') AS created_at,
-      provider, sdk, model, success, input_tokens, output_tokens, latency_ms, error
+      provider, sdk, model, success, input_tokens, output_tokens, neurons, latency_ms, error
     FROM ai_requests
     WHERE (? IS NULL OR provider = ?)
     ORDER BY id DESC

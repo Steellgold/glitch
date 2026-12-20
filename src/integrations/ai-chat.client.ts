@@ -46,7 +46,7 @@ const ChatCompletion = Schema.Struct({
 });
 
 type ChatInput = { instructions: string; conversation: string };
-type ChatOutput = { text: string; /** True when the provider stopped the reply because of the token limit */ truncated: boolean; inputTokens: number | undefined; outputTokens: number | undefined; usage: string; /** Model that answered, when the provider chooses it for each call */ model?: string };
+type ChatOutput = { text: string; /** True when the provider stopped the reply because of the token limit */ truncated: boolean; inputTokens: number | undefined; outputTokens: number | undefined; /** Neurons spent, when the provider bills in neurons */ neurons?: number; usage: string; /** Model that answered, when the provider chooses it for each call */ model?: string };
 type Provider = {
   name: string;
   /** Library used to call the provider, for the statistics */
@@ -214,7 +214,7 @@ export class AiChat extends Context.Service<AiChat, {
             const actualNeurons = output.inputTokens === undefined || output.outputTokens === undefined ? reservedNeurons : output.inputTokens * cloudflareModel.neuronsPerInputToken + output.outputTokens * cloudflareModel.neuronsPerOutputToken;
             cloudflareBudget.settle(yield* Clock.currentTimeMillis, reservedNeurons, actualNeurons);
             yield* Effect.logInfo(`Cloudflare cost: about ${actualNeurons.toFixed(1)} neurons (${cloudflareModel.id})`);
-            return { ...output, model: cloudflareModel.id };
+            return { ...output, model: cloudflareModel.id, neurons: actualNeurons };
           }
 
           return yield* lastError ?? new AiChatError({ message: "No Cloudflare model is available", cause: new Error("no model"), retryAfterMs: FAILURE_COOLDOWN_MS });
@@ -235,7 +235,7 @@ export class AiChat extends Context.Service<AiChat, {
     });
 
     // Save the outcome of one provider attempt (a statistics failure never breaks a reply):
-    const saveStats = (provider: Provider, model: string, startedAt: number, outcome: Pick<AiRequestRecord, "error" | "inputTokens" | "outputTokens" | "success">) => Effect.gen(function* () {
+    const saveStats = (provider: Provider, model: string, startedAt: number, outcome: Pick<AiRequestRecord, "error" | "inputTokens" | "neurons" | "outputTokens" | "success">) => Effect.gen(function* () {
       const latencyMs = (yield* Clock.currentTimeMillis) - startedAt;
       yield* stats.record({ createdAt: startedAt, provider: provider.name, sdk: provider.sdk, model, latencyMs, ...outcome });
     }).pipe(Effect.catch((error) => Effect.logWarning(`Could not save the AI request statistics: ${error.message}`)));
@@ -250,12 +250,12 @@ export class AiChat extends Context.Service<AiChat, {
         const output = yield* provider.generate(input).pipe(Effect.catch((error) => Effect.gen(function* () {
           pausedUntil.set(provider.name, (yield* Clock.currentTimeMillis) + error.retryAfterMs);
           yield* Effect.logWarning(`AI provider ${provider.name} failed, paused for ${String(Math.round(error.retryAfterMs / 1000))}s: ${error.message}`);
-          yield* saveStats(provider, provider.model, now, { success: false, inputTokens: null, outputTokens: null, error: error.message.slice(0, 200) });
+          yield* saveStats(provider, provider.model, now, { success: false, inputTokens: null, outputTokens: null, neurons: null, error: error.message.slice(0, 200) });
           return null;
         })));
         if (output === null) continue;
 
-        yield* saveStats(provider, output.model ?? provider.model, now, { success: true, inputTokens: output.inputTokens ?? null, outputTokens: output.outputTokens ?? null, error: null });
+        yield* saveStats(provider, output.model ?? provider.model, now, { success: true, inputTokens: output.inputTokens ?? null, outputTokens: output.outputTokens ?? null, neurons: output.neurons ?? null, error: null });
         // A reply cut by the token limit is trimmed back to its last complete sentence:
         return { text: output.truncated ? trimToLastSentence(output.text) : output.text, provider: provider.name, model: output.model ?? provider.model, usage: output.usage, inputTokens: output.inputTokens ?? 0, outputTokens: output.outputTokens ?? 0 };
       }

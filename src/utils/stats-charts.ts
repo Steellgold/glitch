@@ -37,6 +37,7 @@ type ProviderTotals = {
   failures: number;
   inputTokens: number;
   outputTokens: number;
+  neurons: number;
   /** Latency averaged over the requests of the provider */
   latencyMs: number;
 };
@@ -46,7 +47,7 @@ const totalsByProvider = (rows: StatsSummaryRow[]) => {
   const totals = new Map<string, ProviderTotals>();
   for (const row of rows) {
     const key = `${row.provider}|${row.model}`;
-    const current = totals.get(key) ?? { provider: row.provider, model: row.model, requests: 0, failures: 0, inputTokens: 0, outputTokens: 0, latencyMs: 0 };
+    const current = totals.get(key) ?? { provider: row.provider, model: row.model, requests: 0, failures: 0, inputTokens: 0, outputTokens: 0, neurons: 0, latencyMs: 0 };
     const requests = current.requests + row.requests;
     totals.set(key, {
       provider: row.provider,
@@ -55,6 +56,7 @@ const totalsByProvider = (rows: StatsSummaryRow[]) => {
       failures: current.failures + row.failures,
       inputTokens: current.inputTokens + row.input_tokens,
       outputTokens: current.outputTokens + row.output_tokens,
+      neurons: current.neurons + row.neurons,
       latencyMs: requests === 0 ? 0 : (current.latencyMs * current.requests + row.avg_latency_ms * row.requests) / requests,
     });
   }
@@ -100,6 +102,10 @@ export const renderStatsCharts = (summaryRows: StatsSummaryRow[], dailyRows: Sta
   const failures = providers.reduce((sum, item) => sum + item.failures, 0);
   const inputTokens = providers.reduce((sum, item) => sum + item.inputTokens, 0);
   const outputTokens = providers.reduce((sum, item) => sum + item.outputTokens, 0);
+  const neurons = providers.reduce((sum, item) => sum + item.neurons, 0);
+  const neuronRequests = providers.filter((item) => item.neurons > 0).reduce((sum, item) => sum + item.requests - item.failures, 0);
+  const today = new Date(now).toISOString().slice(0, 10);
+  const neuronsToday = dailyRows.filter((row) => row.period === today).reduce((sum, row) => sum + row.neurons, 0);
   const latencyMs = requests === 0 ? 0 : providers.reduce((sum, item) => sum + item.latencyMs * item.requests, 0) / requests;
   const successRate = requests === 0 ? 0 : Math.round(((requests - failures) / requests) * 100);
 
@@ -109,6 +115,7 @@ export const renderStatsCharts = (summaryRows: StatsSummaryRow[], dailyRows: Sta
       { label: "Requêtes", value: formatNumber(requests), detail: `${formatNumber(failures)} en échec`, color: COLORS.accent },
       { label: "Taux de réussite", value: `${String(successRate)} %`, detail: `${formatNumber(requests - failures)} réussies`, color: COLORS.good },
       { label: "Tokens", value: formatNumber(inputTokens + outputTokens), detail: `${formatNumber(inputTokens)} in · ${formatNumber(outputTokens)} out`, color: COLORS.highlight },
+      { label: "Neurones", value: formatNumber(Math.round(neurons)), detail: `${formatNumber(Math.round(neuronsToday))} auj. · ${formatNumber(Math.round(neuronRequests === 0 ? 0 : neurons / neuronRequests))}/req`, color: "#f0b232" },
       { label: "Latence moyenne", value: formatLatency(latencyMs), detail: "par requête", color: COLORS.bad },
     ];
     const gap = 16;

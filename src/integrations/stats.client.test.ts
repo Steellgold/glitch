@@ -11,6 +11,7 @@ const request = (overrides: Partial<AiRequestRecord>): AiRequestRecord => ({
   success: true,
   inputTokens: 100,
   outputTokens: 10,
+  neurons: null,
   latencyMs: 200,
   error: null,
   ...overrides,
@@ -22,7 +23,8 @@ describe("AiStats", () => {
     yield* stats.record(request({}));
     yield* stats.record(request({ inputTokens: 300, outputTokens: 30, latencyMs: 400 }));
     yield* stats.record(request({ createdAt: Date.UTC(2026, 1, 3, 8), success: false, inputTokens: null, outputTokens: null, error: "HTTP 429" }));
-    yield* stats.record(request({ provider: "cloudflare", sdk: "fetch", model: "model-b", inputTokens: 50, outputTokens: 5 }));
+    yield* stats.record(request({ provider: "cloudflare", sdk: "fetch", model: "model-b", inputTokens: 50, outputTokens: 5, neurons: 12.5 }));
+    yield* stats.record(request({ provider: "cloudflare", sdk: "fetch", model: "model-b", neurons: 7.5 }));
 
     const total = yield* stats.summary({ period: "total" });
     const openRouter = total.find((row) => row.provider === "openrouter");
@@ -30,6 +32,10 @@ describe("AiStats", () => {
     assert.strictEqual(openRouter?.failures, 1);
     assert.strictEqual(openRouter?.input_tokens, 400);
     assert.strictEqual(openRouter?.total_tokens, 440);
+
+    const cloudflare = total.find((row) => row.provider === "cloudflare");
+    assert.strictEqual(cloudflare?.neurons, 20);
+    assert.strictEqual(openRouter?.neurons, 0);
 
     const months = yield* stats.summary({ period: "month", provider: "openrouter" });
     assert.deepStrictEqual(months.map((row) => [row.period, row.requests]), [["2026-02", 1], ["2026-01", 2]]);

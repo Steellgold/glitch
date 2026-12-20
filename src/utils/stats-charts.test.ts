@@ -13,6 +13,7 @@ const row = (period: string, provider: string, requests: number): StatsSummaryRo
   input_tokens: requests * 100,
   output_tokens: requests * 20,
   total_tokens: requests * 120,
+  neurons: 0,
   avg_latency_ms: 1500,
 });
 
