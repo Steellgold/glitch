@@ -1,16 +1,13 @@
 import type { Message } from "discord.js";
-import { AiModel } from "#/integrations/ai-sdk.client";
-import { aiUsage } from "#/integrations/ai-sdk.helper-usage";
+import { AiChat } from "#/integrations/ai-chat.client";
 import { tryDiscord } from "#/integrations/discord.client";
 import { getDiscordChannelPermissions } from "#/integrations/discord.helper";
 import { DiscordTyping } from "#/integrations/discord.helper-typing";
-import { OpenRouterQuota } from "#/integrations/openrouter.helper-quota";
 import { env } from "#/utils/env";
 import { trigger } from "#/utils/trigger";
-import { generateText } from "ai";
 import dedent from "dedent";
 import { MessageType, PermissionFlagsBits } from "discord.js";
-import { Clock, Effect, Schema } from "effect";
+import { Clock, Effect } from "effect";
 import { randomUUID } from "node:crypto";
 
 const NO_QUOTA_REPLY = "J'ai trop bossé aujourd'hui, je cherche un financement pour tourner 24/7. Réveillez-moi quand le budget passe.";
@@ -34,6 +31,15 @@ const EMOJI_IDS: Record<string, string> = {
   glitch_dort: "1583992489138724954",
   glitch_point_interrogation: "1583992484059684970",
   glitch_mort: "1583992476421718119",
+  meme_six_seven: "1584005124676784249",
+  meme_quoicoubeh: "1584005120130162911",
+  meme_feur: "1584005127541629089",
+  meme_apagnan: "1584005123112312935",
+  meme_hein_deux: "1584005132142514196",
+  meme_poulet: "1584005129047252992",
+  meme_ratio: "1584005121573130461",
+  meme_carre: "1584005130536231023",
+  meme_masterclass: "1584005126069162148",
 };
 
 // Bloop is the friendly twin bot: Glitch answers each of its messages in the AGENTS category, within a small free-tier budget:
@@ -43,8 +49,6 @@ const BLOOP_MAX_REPLIES = 3;
 const BLOOP_REPLY_WINDOW_MS = 5 * 60 * 1000;
 const BLOOP_MAX_CONTENT_LENGTH = 300;
 const bloopReplyTimes: number[] = [];
-
-export class ReplyGenerationError extends Schema.TaggedError<ReplyGenerationError>()("ReplyGenerationError", { message: Schema.String, cause: Schema.Defect() }) {}
 
 export const aiReplyTrigger = Effect.all([
   trigger.discordEvent({
@@ -84,10 +88,10 @@ export const aiReplyTrigger = Effect.all([
 
       yield* Effect.logInfo(`Reply started for message ${message.id} from @${message.author.username}`);
 
-      if (yield* (yield* OpenRouterQuota).isExhausted) {
+      if (!(yield* (yield* AiChat).isAvailable)) {
         if (isBloop) return;
         const reply = yield* tryDiscord(() => message.reply({ content: NO_QUOTA_REPLY, allowedMentions: { parse: [] } }));
-        yield* Effect.logInfo("Context: no AI (OpenRouter quota exhausted)");
+        yield* Effect.logInfo("Context: no AI (every provider is exhausted or unavailable)");
         yield* Effect.logInfo(`Reply: ${JSON.stringify(reply.content)}`);
         yield* Effect.logInfo(`Reply finished in ${String((yield* Clock.currentTimeMillis) - startedAt)}ms`);
         return;
@@ -179,6 +183,15 @@ export const aiReplyTrigger = Effect.all([
           :glitch_dort: : tu t'ennuies, tu n'as rien à dire, tu somnoles
           :glitch_point_interrogation: : tu ne comprends pas la question
           :glitch_mort: : tu es "mort", tu as planté, tu abandonnes
+          :meme_six_seven: : dès que 6 et 7 apparaissent, "SIX SEVEEEEEN"
+          :meme_quoicoubeh: : tu pièges quelqu'un avec "quoicoubeh"
+          :meme_feur: : après un "quoi ?", tu réponds "feur"
+          :meme_apagnan: : tu es perdu, le regard vide, "apagnan"
+          :meme_hein_deux: : après un "hein ?", tu réponds "deux"
+          :meme_poulet: : "c'est quoi ce poulet ?", choc impressionné
+          :meme_ratio: : tu écrases l'opinion de quelqu'un, "ratio"
+          :meme_carre: : tu valides, "c'est carré"
+          :meme_masterclass: : tu admires un truc banal comme s'il était exceptionnel
 
           Un emoji accompagne une vanne, il ne la remplace jamais : le texte doit être drôle sans lui. Choisis l'emoji selon le sens de la phrase et place-le là où il a du sens. Tu peux en mettre plusieurs dans un même message, mais jamais deux emojis à la suite : un mot ou une phrase doit toujours les séparer. Place-les au milieu ou à la fin d'une phrase, sur la même ligne que le texte, sans jamais aller à la ligne autour d'un emoji.
         </emojis>
@@ -188,24 +201,15 @@ export const aiReplyTrigger = Effect.all([
         </format>
       `;
 
-      // Generate the reply:
-      const model = yield* AiModel;
-      const result = yield* Effect.tryPromise({
-        try: (signal) => generateText({
-          model,
-          abortSignal: signal,
-          instructions,
-          messages: [{ role: "user", content: conversation }],
-        }),
-        catch: (cause) => new ReplyGenerationError({ message: "Reply generation failed", cause }),
-      });
-      yield* Effect.logInfo(`Context: ${aiUsage.formatTokens(result.usage)}`);
+      // Generate the reply with the first AI provider that works (OpenRouter, then BazaarLink, then Cloudflare):
+      const result = yield* (yield* AiChat).generate({ instructions, conversation });
+      yield* Effect.logInfo(`Context: ${result.provider} | ${result.usage}`);
 
       // Send the reply without pinging anyone:
       // Rewrite emoji names to Discord syntax, keep the first of adjacent emojis and keep everything on one line:
       const content = result.text
-        .replace(/<?:?(glitch_[a-z_]+):?\d*>?/gu, (match, name: string) => EMOJI_IDS[name] === undefined ? match : `<:${name}:${EMOJI_IDS[name]}>`)
-        .replace(/(<:glitch_[a-z_]+:\d+>)(?:\s*<:glitch_[a-z_]+:\d+>)+/gu, "$1")
+        .replace(/<?:?((?:glitch|meme)_[a-z_]+):?\d*>?/gu, (match, name: string) => EMOJI_IDS[name] === undefined ? match : `<:${name}:${EMOJI_IDS[name]}>`)
+        .replace(/(<:(?:glitch|meme)_[a-z_]+:\d+>)(?:\s*<:(?:glitch|meme)_[a-z_]+:\d+>)+/gu, "$1")
         .replace(/\s*\n+\s*/gu, " ")
         .trim()
         .slice(0, DISCORD_MAX_MESSAGE_LENGTH);

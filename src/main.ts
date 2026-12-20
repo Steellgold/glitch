@@ -1,4 +1,5 @@
 import { NodeRuntime } from "@effect/platform-node";
+import { AiChat } from "#/integrations/ai-chat.client";
 import { AiModel } from "#/integrations/ai-sdk.client";
 import { DiscordClient, tryDiscord } from "#/integrations/discord.client";
 import { DiscordTyping } from "#/integrations/discord.helper-typing";
@@ -39,7 +40,8 @@ const clientsLayer = Layer.mergeAll(
   OpenRouterSdk.layer,
   OpenRouterQuota.layer,
 );
-const servicesLayer = Layer.mergeAll(DiscordTyping.layer, AiModel.layer).pipe(Layer.provideMerge(clientsLayer));
+const aiLayer = AiChat.layer.pipe(Layer.provide(AiModel.layer));
+const servicesLayer = Layer.mergeAll(DiscordTyping.layer, aiLayer).pipe(Layer.provideMerge(clientsLayer));
 const appLayer = Triggers.layer.pipe(Layer.provideMerge(servicesLayer));
 
 // Validate the whole configuration before building the services, and log fatal failures with the application logger:

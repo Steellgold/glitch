@@ -1,0 +1,224 @@
+import { AiModel } from "#/integrations/ai-sdk.client";
+import { aiUsage } from "#/integrations/ai-sdk.helper-usage";
+import { OpenRouterQuota } from "#/integrations/openrouter.helper-quota";
+import { env } from "#/utils/env";
+import { createNeuronBudget } from "#/utils/neuron-budget";
+import { generateText } from "ai";
+import { Clock, Context, Effect, Layer, Option, Redacted, Schema } from "effect";
+
+const BAZAARLINK_BASE_URL = "https://api.bazaarlink.ai/v1";
+const BAZAARLINK_MODEL = "qwen/qwen3.7-flash:free";
+
+// Small Cloudflare model and its price in neurons per token (see the Workers AI pricing page, update both together):
+const CLOUDFLARE_MODEL = "@cf/meta/llama-3.2-3b-instruct";
+const CLOUDFLARE_NEURONS_PER_INPUT_TOKEN = 4625 / 1_000_000;
+const CLOUDFLARE_NEURONS_PER_OUTPUT_TOKEN = 30_475 / 1_000_000;
+// Limit what one Cloudflare call can cost: a short answer and only the end of the conversation (the latest message):
+const CLOUDFLARE_MAX_OUTPUT_TOKENS = 200;
+const CLOUDFLARE_MAX_CONVERSATION_CHARS = 2500;
+// Cautious estimate of characters per token, to reserve neurons before a call:
+const CHARS_PER_TOKEN_ESTIMATE = 3;
+
+const REQUEST_TIMEOUT = "45 seconds";
+// Pause a provider after a 429 or 402 without Retry-After, and after any other failure:
+const QUOTA_COOLDOWN_MS = 5 * 60 * 1000;
+const FAILURE_COOLDOWN_MS = 60 * 1000;
+
+export class AiChatError extends Schema.TaggedError<AiChatError>()("AiChatError", {
+  message: Schema.String,
+  cause: Schema.Defect(),
+  /** How long the failing provider is skipped */
+  retryAfterMs: Schema.Number,
+}) {}
+
+const ChatCompletion = Schema.Struct({
+  choices: Schema.Array(Schema.Struct({ message: Schema.Struct({ content: Schema.String }) })),
+  usage: Schema.optionalKey(Schema.Struct({ prompt_tokens: Schema.Number, completion_tokens: Schema.Number })),
+});
+
+type ChatInput = { instructions: string; conversation: string };
+type ChatOutput = { text: string; inputTokens: number | undefined; outputTokens: number | undefined; usage: string };
+type Provider = {
+  name: string;
+  /** Cheap check made before trying the provider */
+  isAvailable: Effect.Effect<boolean>;
+  generate: (input: ChatInput) => Effect.Effect<ChatOutput, AiChatError>;
+};
+
+/** Call an OpenAI-compatible chat completions endpoint and keep any failure as a typed error with its cooldown */
+const callOpenAiCompatible = (request: { name: string; url: string; apiKey: string; body: Record<string, unknown> }) => Effect.gen(function* () {
+  const response = yield* Effect.tryPromise({
+    try: (signal) => fetch(request.url, {
+      method: "POST",
+      signal,
+      headers: { "authorization": `Bearer ${request.apiKey}`, "content-type": "application/json" },
+      body: JSON.stringify(request.body),
+    }),
+    catch: (cause) => new AiChatError({ message: `${request.name} request failed`, cause, retryAfterMs: FAILURE_COOLDOWN_MS }),
+  });
+
+  // Turn HTTP errors into typed failures, with a longer pause for quota errors:
+  if (!response.ok) {
+    const isQuotaError = response.status === 429 || response.status === 402;
+    const retryAfterSeconds = Number(response.headers.get("retry-after"));
+    const retryAfterMs = isQuotaError ? (retryAfterSeconds > 0 ? retryAfterSeconds * 1000 : QUOTA_COOLDOWN_MS) : FAILURE_COOLDOWN_MS;
+    return yield* new AiChatError({ message: `${request.name} answered HTTP ${String(response.status)}`, cause: new Error(`HTTP ${String(response.status)}`), retryAfterMs });
+  }
+
+  // Parse the body (some gateways answer HTTP 200 with an error object instead of a completion):
+  const text = yield* Effect.tryPromise({
+    try: () => response.text(),
+    catch: (cause) => new AiChatError({ message: `${request.name} response unreadable`, cause, retryAfterMs: FAILURE_COOLDOWN_MS }),
+  });
+  const completion = yield* Effect.try({
+    try: () => JSON.parse(text) as unknown,
+    catch: (cause) => new AiChatError({ message: `${request.name} returned invalid JSON`, cause, retryAfterMs: FAILURE_COOLDOWN_MS }),
+  }).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(ChatCompletion)),
+    Effect.mapError((cause) => cause instanceof AiChatError ? cause : new AiChatError({ message: `${request.name} returned an unexpected response`, cause, retryAfterMs: FAILURE_COOLDOWN_MS })),
+  );
+
+  const content = completion.choices[0]?.message.content.trim() ?? "";
+  if (content === "") return yield* new AiChatError({ message: `${request.name} returned an empty reply`, cause: new Error("empty reply"), retryAfterMs: FAILURE_COOLDOWN_MS });
+
+  const inputTokens = completion.usage?.prompt_tokens;
+  const outputTokens = completion.usage?.completion_tokens;
+  return {
+    text: content,
+    inputTokens,
+    outputTokens,
+    usage: `${String(inputTokens ?? "n/a")} input tokens | ${String(outputTokens ?? "n/a")} output tokens`,
+  } satisfies ChatOutput;
+}).pipe(Effect.timeoutOrElse({
+  duration: REQUEST_TIMEOUT,
+  orElse: () => Effect.fail(new AiChatError({ message: `${request.name} request timed out`, cause: new Error("timeout"), retryAfterMs: FAILURE_COOLDOWN_MS })),
+}));
+
+/**
+ * Our own chat client: asks OpenRouter first, then BazaarLink, then Cloudflare Workers AI,
+ * and skips every provider that is exhausted, paused after a failure or not configured
+ */
+export class AiChat extends Context.Service<AiChat, {
+  /** True when at least one provider can currently be tried */
+  readonly isAvailable: Effect.Effect<boolean>;
+  /** Generate a reply with the first provider that works, and name the provider that answered */
+  readonly generate: (input: ChatInput) => Effect.Effect<{ text: string; provider: string; usage: string }, AiChatError>;
+}>()("discord-agent/integrations/AiChat") {
+  public static readonly layer = Layer.effect(AiChat, Effect.gen(function* () {
+    const openRouterModel = yield* AiModel;
+    const quota = yield* OpenRouterQuota;
+    const BAZAARLINK_API_KEY = yield* env.BAZAARLINK_API_KEY;
+    const CLOUDFLARE_ACCOUNT_ID = yield* env.CLOUDFLARE_ACCOUNT_ID;
+    const CLOUDFLARE_API_TOKEN = yield* env.CLOUDFLARE_API_TOKEN;
+    const cloudflareBudget = createNeuronBudget(yield* env.CLOUDFLARE_DAILY_NEURON_BUDGET);
+
+    const providers: Provider[] = [];
+
+    // 1. OpenRouter, through the AI SDK (its quota errors are already reported to the quota state by the provider fetch hook):
+    providers.push({
+      name: "openrouter",
+      isAvailable: Effect.map(quota.isExhausted, (exhausted) => !exhausted),
+      generate: (input) => Effect.tryPromise({
+        try: (signal) => generateText({
+          model: openRouterModel,
+          abortSignal: signal,
+          instructions: input.instructions,
+          messages: [{ role: "user", content: input.conversation }],
+        }),
+        catch: (cause) => new AiChatError({ message: "OpenRouter request failed", cause, retryAfterMs: FAILURE_COOLDOWN_MS }),
+      }).pipe(
+        Effect.timeoutOrElse({
+          duration: REQUEST_TIMEOUT,
+          orElse: () => Effect.fail(new AiChatError({ message: "OpenRouter request timed out", cause: new Error("timeout"), retryAfterMs: FAILURE_COOLDOWN_MS })),
+        }),
+        Effect.map((result) => ({ text: result.text.trim(), inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens, usage: aiUsage.formatTokens(result.usage) })),
+      ),
+    });
+
+    // 2. BazaarLink, when its key is set:
+    if (Option.isSome(BAZAARLINK_API_KEY)) {
+      providers.push({
+        name: "bazaarlink",
+        isAvailable: Effect.succeed(true),
+        generate: (input) => callOpenAiCompatible({
+          name: "BazaarLink",
+          url: `${BAZAARLINK_BASE_URL}/chat/completions`,
+          apiKey: Redacted.value(BAZAARLINK_API_KEY.value),
+          body: {
+            model: BAZAARLINK_MODEL,
+            messages: [{ role: "system", content: input.instructions }, { role: "user", content: input.conversation }],
+          },
+        }),
+      });
+    }
+
+    // 3. Cloudflare Workers AI, when its keys are set, within a daily neuron budget:
+    if (Option.isSome(CLOUDFLARE_ACCOUNT_ID) && Option.isSome(CLOUDFLARE_API_TOKEN)) {
+      providers.push({
+        name: "cloudflare",
+        isAvailable: Effect.map(Clock.currentTimeMillis, (now) => cloudflareBudget.hasRoom(now)),
+        generate: Effect.fn("AiChat.cloudflare")(function* (input) {
+          // Keep only the end of the conversation and reserve the worst-case cost before calling:
+          const conversation = input.conversation.slice(-CLOUDFLARE_MAX_CONVERSATION_CHARS);
+          const estimatedInputTokens = Math.ceil((input.instructions.length + conversation.length) / CHARS_PER_TOKEN_ESTIMATE);
+          const reservedNeurons = estimatedInputTokens * CLOUDFLARE_NEURONS_PER_INPUT_TOKEN + CLOUDFLARE_MAX_OUTPUT_TOKENS * CLOUDFLARE_NEURONS_PER_OUTPUT_TOKEN;
+          const reservedAt = yield* Clock.currentTimeMillis;
+          if (!cloudflareBudget.reserve(reservedAt, reservedNeurons)) {
+            return yield* new AiChatError({ message: "Cloudflare daily neuron budget reached", cause: new Error("budget"), retryAfterMs: FAILURE_COOLDOWN_MS });
+          }
+
+          // Call the model, then replace the reservation by the real cost (or release it on failure):
+          const output = yield* callOpenAiCompatible({
+            name: "Cloudflare",
+            url: `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID.value}/ai/v1/chat/completions`,
+            apiKey: Redacted.value(CLOUDFLARE_API_TOKEN.value),
+            body: {
+              model: CLOUDFLARE_MODEL,
+              max_tokens: CLOUDFLARE_MAX_OUTPUT_TOKENS,
+              messages: [{ role: "system", content: input.instructions }, { role: "user", content: conversation }],
+            },
+          }).pipe(Effect.onError(() => Effect.flatMap(Clock.currentTimeMillis, (now) => Effect.sync(() => cloudflareBudget.settle(now, reservedNeurons, 0)))));
+
+          const actualNeurons = output.inputTokens === undefined || output.outputTokens === undefined ? reservedNeurons : output.inputTokens * CLOUDFLARE_NEURONS_PER_INPUT_TOKEN + output.outputTokens * CLOUDFLARE_NEURONS_PER_OUTPUT_TOKEN;
+          cloudflareBudget.settle(yield* Clock.currentTimeMillis, reservedNeurons, actualNeurons);
+          yield* Effect.logInfo(`Cloudflare cost: about ${actualNeurons.toFixed(1)} neurons`);
+          return output;
+        }),
+      });
+    }
+
+    // Providers paused after a failure, until this timestamp:
+    const pausedUntil = new Map<string, number>();
+    const isUsable = (provider: Provider, now: number) => (pausedUntil.get(provider.name) ?? 0) <= now;
+
+    const isAvailable = Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      for (const provider of providers) {
+        if (isUsable(provider, now) && (yield* provider.isAvailable)) return true;
+      }
+      return false;
+    });
+
+    const generate = Effect.fn("AiChat.generate")(function* (input: ChatInput) {
+      for (const provider of providers) {
+        // Skip providers that are paused or exhausted:
+        const now = yield* Clock.currentTimeMillis;
+        if (!isUsable(provider, now) || !(yield* provider.isAvailable)) continue;
+
+        // Try the provider, and pause it after a failure before moving on to the next one:
+        const output = yield* provider.generate(input).pipe(Effect.catch((error) => Effect.gen(function* () {
+          pausedUntil.set(provider.name, (yield* Clock.currentTimeMillis) + error.retryAfterMs);
+          yield* Effect.logWarning(`AI provider ${provider.name} failed, paused for ${String(Math.round(error.retryAfterMs / 1000))}s: ${error.message}`);
+          return null;
+        })));
+        if (output === null) continue;
+
+        return { text: output.text, provider: provider.name, usage: output.usage };
+      }
+
+      return yield* new AiChatError({ message: "No AI provider is available", cause: new Error("all providers failed or unavailable"), retryAfterMs: FAILURE_COOLDOWN_MS });
+    });
+
+    return AiChat.of({ isAvailable, generate });
+  }));
+}
