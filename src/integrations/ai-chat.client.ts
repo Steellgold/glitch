@@ -1,8 +1,11 @@
+import type { AiRequestRecord } from "#/integrations/stats.client";
 import { AiModel } from "#/integrations/ai-sdk.client";
 import { aiUsage } from "#/integrations/ai-sdk.helper-usage";
 import { OpenRouterQuota } from "#/integrations/openrouter.helper-quota";
+import { AiStats } from "#/integrations/stats.client";
 import { env } from "#/utils/env";
 import { createNeuronBudget } from "#/utils/neuron-budget";
+import { trimToLastSentence } from "#/utils/trim-sentence";
 import { generateText } from "ai";
 import { Clock, Context, Effect, Layer, Option, Redacted, Schema } from "effect";
 
@@ -32,14 +35,17 @@ export class AiChatError extends Schema.TaggedError<AiChatError>()("AiChatError"
 }) {}
 
 const ChatCompletion = Schema.Struct({
-  choices: Schema.Array(Schema.Struct({ message: Schema.Struct({ content: Schema.String }) })),
+  choices: Schema.Array(Schema.Struct({ message: Schema.Struct({ content: Schema.String }), finish_reason: Schema.optionalKey(Schema.NullOr(Schema.String)) })),
   usage: Schema.optionalKey(Schema.Struct({ prompt_tokens: Schema.Number, completion_tokens: Schema.Number })),
 });
 
 type ChatInput = { instructions: string; conversation: string };
-type ChatOutput = { text: string; inputTokens: number | undefined; outputTokens: number | undefined; usage: string };
+type ChatOutput = { text: string; /** True when the provider stopped the reply because of the token limit */ truncated: boolean; inputTokens: number | undefined; outputTokens: number | undefined; usage: string };
 type Provider = {
   name: string;
+  /** Library used to call the provider, for the statistics */
+  sdk: string;
+  model: string;
   /** Cheap check made before trying the provider */
   isAvailable: Effect.Effect<boolean>;
   generate: (input: ChatInput) => Effect.Effect<ChatOutput, AiChatError>;
@@ -85,6 +91,7 @@ const callOpenAiCompatible = (request: { name: string; url: string; apiKey: stri
   const outputTokens = completion.usage?.completion_tokens;
   return {
     text: content,
+    truncated: completion.choices[0]?.finish_reason === "length",
     inputTokens,
     outputTokens,
     usage: `${String(inputTokens ?? "n/a")} input tokens | ${String(outputTokens ?? "n/a")} output tokens`,
@@ -107,6 +114,7 @@ export class AiChat extends Context.Service<AiChat, {
   public static readonly layer = Layer.effect(AiChat, Effect.gen(function* () {
     const openRouterModel = yield* AiModel;
     const quota = yield* OpenRouterQuota;
+    const stats = yield* AiStats;
     const BAZAARLINK_API_KEY = yield* env.BAZAARLINK_API_KEY;
     const CLOUDFLARE_ACCOUNT_ID = yield* env.CLOUDFLARE_ACCOUNT_ID;
     const CLOUDFLARE_API_TOKEN = yield* env.CLOUDFLARE_API_TOKEN;
@@ -117,6 +125,8 @@ export class AiChat extends Context.Service<AiChat, {
     // 1. OpenRouter, through the AI SDK (its quota errors are already reported to the quota state by the provider fetch hook):
     providers.push({
       name: "openrouter",
+      sdk: "ai-sdk",
+      model: openRouterModel.modelId,
       isAvailable: Effect.map(quota.isExhausted, (exhausted) => !exhausted),
       generate: (input) => Effect.tryPromise({
         try: (signal) => generateText({
@@ -131,7 +141,7 @@ export class AiChat extends Context.Service<AiChat, {
           duration: REQUEST_TIMEOUT,
           orElse: () => Effect.fail(new AiChatError({ message: "OpenRouter request timed out", cause: new Error("timeout"), retryAfterMs: FAILURE_COOLDOWN_MS })),
         }),
-        Effect.map((result) => ({ text: result.text.trim(), inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens, usage: aiUsage.formatTokens(result.usage) })),
+        Effect.map((result) => ({ text: result.text.trim(), truncated: result.finishReason === "length", inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens, usage: aiUsage.formatTokens(result.usage) })),
       ),
     });
 
@@ -139,6 +149,8 @@ export class AiChat extends Context.Service<AiChat, {
     if (Option.isSome(BAZAARLINK_API_KEY)) {
       providers.push({
         name: "bazaarlink",
+        sdk: "fetch",
+        model: BAZAARLINK_MODEL,
         isAvailable: Effect.succeed(true),
         generate: (input) => callOpenAiCompatible({
           name: "BazaarLink",
@@ -156,6 +168,8 @@ export class AiChat extends Context.Service<AiChat, {
     if (Option.isSome(CLOUDFLARE_ACCOUNT_ID) && Option.isSome(CLOUDFLARE_API_TOKEN)) {
       providers.push({
         name: "cloudflare",
+        sdk: "fetch",
+        model: CLOUDFLARE_MODEL,
         isAvailable: Effect.map(Clock.currentTimeMillis, (now) => cloudflareBudget.hasRoom(now)),
         generate: Effect.fn("AiChat.cloudflare")(function* (input) {
           // Keep only the end of the conversation and reserve the worst-case cost before calling:
@@ -199,6 +213,12 @@ export class AiChat extends Context.Service<AiChat, {
       return false;
     });
 
+    // Save the outcome of one provider attempt (a statistics failure never breaks a reply):
+    const saveStats = (provider: Provider, startedAt: number, outcome: Pick<AiRequestRecord, "error" | "inputTokens" | "outputTokens" | "success">) => Effect.gen(function* () {
+      const latencyMs = (yield* Clock.currentTimeMillis) - startedAt;
+      yield* stats.record({ createdAt: startedAt, provider: provider.name, sdk: provider.sdk, model: provider.model, latencyMs, ...outcome });
+    }).pipe(Effect.catch((error) => Effect.logWarning(`Could not save the AI request statistics: ${error.message}`)));
+
     const generate = Effect.fn("AiChat.generate")(function* (input: ChatInput) {
       for (const provider of providers) {
         // Skip providers that are paused or exhausted:
@@ -209,11 +229,14 @@ export class AiChat extends Context.Service<AiChat, {
         const output = yield* provider.generate(input).pipe(Effect.catch((error) => Effect.gen(function* () {
           pausedUntil.set(provider.name, (yield* Clock.currentTimeMillis) + error.retryAfterMs);
           yield* Effect.logWarning(`AI provider ${provider.name} failed, paused for ${String(Math.round(error.retryAfterMs / 1000))}s: ${error.message}`);
+          yield* saveStats(provider, now, { success: false, inputTokens: null, outputTokens: null, error: error.message.slice(0, 200) });
           return null;
         })));
         if (output === null) continue;
 
-        return { text: output.text, provider: provider.name, usage: output.usage };
+        yield* saveStats(provider, now, { success: true, inputTokens: output.inputTokens ?? null, outputTokens: output.outputTokens ?? null, error: null });
+        // A reply cut by the token limit is trimmed back to its last complete sentence:
+        return { text: output.truncated ? trimToLastSentence(output.text) : output.text, provider: provider.name, usage: output.usage };
       }
 
       return yield* new AiChatError({ message: "No AI provider is available", cause: new Error("all providers failed or unavailable"), retryAfterMs: FAILURE_COOLDOWN_MS });

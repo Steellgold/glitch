@@ -20,6 +20,9 @@ export const env = {
   // Neurons per UTC day the bot may spend on Cloudflare Workers AI (the free allocation is 10 000 and may be shared with other uses):
   CLOUDFLARE_DAILY_NEURON_BUDGET: Config.Int("CLOUDFLARE_DAILY_NEURON_BUDGET").pipe(Config.withDefault(3000)),
 
+  // SQLite file where every AI request is counted (mount a persistent volume on its folder to keep it across deployments):
+  STATS_DB_PATH: Config.String("STATS_DB_PATH").pipe(Config.withDefault("data/stats.sqlite")),
+
   // Set by Railway: delay between SIGTERM and SIGKILL, used to finish in-flight work before a deployment stops:
   RAILWAY_DEPLOYMENT_DRAINING_SECONDS: Config.Int("RAILWAY_DEPLOYMENT_DRAINING_SECONDS").pipe(Config.withDefault(0)),
 };

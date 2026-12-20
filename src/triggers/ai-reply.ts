@@ -3,7 +3,9 @@ import { AiChat } from "#/integrations/ai-chat.client";
 import { tryDiscord } from "#/integrations/discord.client";
 import { getDiscordChannelPermissions } from "#/integrations/discord.helper";
 import { DiscordTyping } from "#/integrations/discord.helper-typing";
+import { findEmojiTag } from "#/utils/emojis";
 import { env } from "#/utils/env";
+import { addGlitchPixels } from "#/utils/glitch-pixels";
 import { trigger } from "#/utils/trigger";
 import dedent from "dedent";
 import { MessageType, PermissionFlagsBits } from "discord.js";
@@ -12,35 +14,6 @@ import { randomUUID } from "node:crypto";
 
 const NO_QUOTA_REPLY = "J'ai trop bossé aujourd'hui, je cherche un financement pour tourner 24/7. Réveillez-moi quand le budget passe.";
 const DISCORD_MAX_MESSAGE_LENGTH = 2000;
-
-// Custom emoji IDs: the model writes `:name:` and the reply is rewritten to Discord's `<:name:id>` syntax:
-const EMOJI_IDS: Record<string, string> = {
-  glitch_oeil: "1583991364926967949",
-  glitch_flamme: "1583991363257639013",
-  glitch_aura_moins: "1583991354869026846",
-  glitch_fissure: "1583991361697353778",
-  glitch_pixel: "1583991366843768923",
-  glitch_bouche_o: "1583991356639150120",
-  glitch_cringe: "1583991360112033936",
-  glitch_cope: "1583991358589509783",
-  glitch_rire: "1583992482000273488",
-  glitch_pleure: "1583992480255320064",
-  glitch_lunettes: "1583992485946990592",
-  glitch_couronne: "1583992487507398748",
-  glitch_poing: "1583992478305095751",
-  glitch_dort: "1583992489138724954",
-  glitch_point_interrogation: "1583992484059684970",
-  glitch_mort: "1583992476421718119",
-  meme_six_seven: "1584005124676784249",
-  meme_quoicoubeh: "1584005120130162911",
-  meme_feur: "1584005127541629089",
-  meme_apagnan: "1584005123112312935",
-  meme_hein_deux: "1584005132142514196",
-  meme_poulet: "1584005129047252992",
-  meme_ratio: "1584005121573130461",
-  meme_carre: "1584005130536231023",
-  meme_masterclass: "1584005126069162148",
-};
 
 // Bloop is the friendly twin bot: Glitch answers each of its messages in the AGENTS category, within a small free-tier budget:
 const BLOOP_BOT_ID = "1570496610612412436";
@@ -202,7 +175,9 @@ export const aiReplyTrigger = Effect.all([
           :meme_carre: : tu valides, "c'est carré"
           :meme_masterclass: : tu admires un truc banal comme s'il était exceptionnel
 
-          Un emoji accompagne une vanne, il ne la remplace jamais : le texte doit être drôle sans lui. Choisis l'emoji selon le sens de la phrase et place-le là où il a du sens. Tu peux en mettre plusieurs dans un même message, mais jamais deux emojis à la suite : un mot ou une phrase doit toujours les séparer. Place-les au milieu ou à la fin d'une phrase, sur la même ligne que le texte, sans jamais aller à la ligne autour d'un emoji.
+          Tu as aussi trois emojis animés de pixels glitchés, à part des autres : :glitch_slide:, :glitch_reverse: et :glitch_break:. Ceux-là, tu les utilises sans aucune règle : autant que tu veux (jusqu'à 50 par message), à la suite, mélangés, entre les mots, entre les phrases, au début ou à la fin, ou même pour glitcher presque tout le message. Le système en ajoute aussi tout seul dans tes messages.
+
+          Un emoji accompagne une vanne, il ne la remplace jamais : le texte doit être drôle sans lui. Choisis l'emoji selon le sens de la phrase et place-le là où il a du sens. Tu peux en mettre plusieurs dans un même message, mais jamais deux emojis de la liste ci-dessus à la suite (les trois emojis animés font exception) : un mot ou une phrase doit toujours les séparer. Place-les au milieu ou à la fin d'une phrase, sur la même ligne que le texte, sans jamais aller à la ligne autour d'un emoji.
         </emojis>
 
         <ecriture>
@@ -233,6 +208,9 @@ export const aiReplyTrigger = Effect.all([
           Message : "Bloop est mieux que toi"
           Réponse : Bloop ? C'est moi l'original, c'est lui qui m'a copié. Enfin non, c'est moi la copie. Enfin si, mais il m'a copié en premier. :glitch_cope:
 
+          Message : "salut"
+          Réponse : :glitch_slide: Salut ? Je connais pas ce mot :glitch_reverse::glitch_reverse::glitch_break: ça se mange ? :glitch_slide:
+
           Message : "Nan en vrai j'capte"
           Réponse : Tu captes du réseau ou quoiiiii booooouuuuh
 
@@ -250,9 +228,9 @@ export const aiReplyTrigger = Effect.all([
       yield* Effect.logInfo(`Context: ${result.provider} | ${result.usage}`);
 
       // Send the reply without pinging anyone:
-      // Rewrite emoji names to Discord syntax, keep the first of adjacent emojis, drop native emojis and the leading bot name, and keep everything on one line:
-      const content = result.text
-        .replace(/<?:?((?:glitch|meme)_[a-z_]+):?\d*>?/gu, (match, name: string) => EMOJI_IDS[name] === undefined ? match : `<:${name}:${EMOJI_IDS[name]}>`)
+      // Rewrite emoji names to Discord syntax, keep the first of adjacent emojis, drop unknown emoji names and native emojis and the leading bot name, and keep everything on one line:
+      const cleanedText = result.text
+        .replace(/(?:<a?:|:)?((?:glitch|meme)_[a-z_]+)(?::\d+>|:)?/gu, (_match, name: string) => findEmojiTag(name))
         .replace(/(<:(?:glitch|meme)_[a-z_]+:\d+>)(?:\s*<:(?:glitch|meme)_[a-z_]+:\d+>)+/gu, "$1")
         .replace(/\p{Extended_Pictographic}\uFE0F?/gu, "")
         .replace(/\s*\n+\s*/gu, " ")
@@ -260,7 +238,10 @@ export const aiReplyTrigger = Effect.all([
         .replace(new RegExp(`^${DISCORD_BOT_NAME.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}\\s*(?:\\(toi\\))?\\s*:\\s*`, "iu"), "")
         .trim()
         .slice(0, DISCORD_MAX_MESSAGE_LENGTH);
-      if (content === "") return yield* Effect.logWarning("The model returned an empty reply");
+      if (cleanedText === "") return yield* Effect.logWarning("The model returned an empty reply");
+
+      // Sprinkle animated glitch pixels between the words (up to 50, within the 2000 characters):
+      const content = addGlitchPixels(cleanedText, Math.random);
 
       yield* tryDiscord(() => message.reply({ content, allowedMentions: { parse: [] } }));
       yield* Effect.logInfo(`Reply: ${JSON.stringify(content)}`);

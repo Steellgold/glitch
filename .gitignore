@@ -24,3 +24,6 @@
 
 # Local link to .agents/skills for Claude agents (see AGENTS.md):
 **/.claude/
+
+# Local statistics database:
+**/data/

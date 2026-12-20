@@ -5,9 +5,11 @@ import { DiscordClient, tryDiscord } from "#/integrations/discord.client";
 import { DiscordTyping } from "#/integrations/discord.helper-typing";
 import { OpenRouterSdk } from "#/integrations/openrouter.client";
 import { OpenRouterQuota } from "#/integrations/openrouter.helper-quota";
+import { AiStats } from "#/integrations/stats.client";
 import { aiReplyTrigger } from "#/triggers/ai-reply";
 import { discordPresenceTrigger } from "#/triggers/discord-presence";
 import { openRouterQuotaTrigger } from "#/triggers/openrouter-quota";
+import { statsCommandTrigger } from "#/triggers/stats-command";
 import { env } from "#/utils/env";
 import { loggerLayer } from "#/utils/logger";
 import { Triggers } from "#/utils/trigger";
@@ -24,6 +26,7 @@ const main = Effect.gen(function* () {
   yield* discordPresenceTrigger;
   yield* aiReplyTrigger;
   yield* openRouterQuotaTrigger;
+  yield* statsCommandTrigger;
 
   // Connect to Discord:
   const DISCORD_BOT_TOKEN = yield* env.DISCORD_BOT_TOKEN;
@@ -39,6 +42,7 @@ const clientsLayer = Layer.mergeAll(
   DiscordClient.layer,
   OpenRouterSdk.layer,
   OpenRouterQuota.layer,
+  AiStats.layer,
 );
 const aiLayer = AiChat.layer.pipe(Layer.provide(AiModel.layer));
 const servicesLayer = Layer.mergeAll(DiscordTyping.layer, aiLayer).pipe(Layer.provideMerge(clientsLayer));

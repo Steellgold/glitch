@@ -6,7 +6,7 @@ Glitch is a chaotic Discord bot. Mention it or reply to it and it answers with n
 
 When a message mentions the bot or replies to one of its messages, Glitch reads the last few messages of the channel (when the requester can read them) and asks the OpenRouter model for a short chaotic reply. It sends the reply without pinging anyone. It also answers Bloop, its friendly twin, in the AGENTS category, with a small rate limit. A cron job refreshes the OpenRouter quota.
 
-The bot is stateless: it has no database, and Discord is its only data source.
+The bot stores no messages and no user data: Discord is its only data source. It only keeps usage statistics (AI requests and tokens per provider) in a SQLite file, `STATS_DB_PATH`, readable with the `/stats` command. Mount a persistent volume on its folder to keep it across deployments.
 
 ## Development
 
