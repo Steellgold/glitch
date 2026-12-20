@@ -1,6 +1,9 @@
 FROM node:26-alpine
 WORKDIR /app
 
+# Fonts for the charts of /stats (Alpine ships none):
+RUN apk add --no-cache fontconfig ttf-dejavu
+
 # Install PNPM:
 RUN npm install -g pnpm
 

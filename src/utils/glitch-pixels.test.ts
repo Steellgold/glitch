@@ -13,16 +13,16 @@ describe("addGlitchPixels", () => {
     expect(addGlitchPixels("salut toi", () => 0.99)).toBe("salut toi");
   });
 
-  it("never exceeds 10 glitches nor 2000 characters, whatever the message", () => {
+  it("never exceeds 5 glitches nor 2000 characters, whatever the message", () => {
     const text = Array.from({ length: 300 }, () => "mot").join(" ").slice(0, 1500);
     const result = addGlitchPixels(text, () => 0);
     expect(result.length).toBeLessThanOrEqual(2000);
-    expect(result.match(glitchPattern)?.length ?? 0).toBeLessThanOrEqual(10);
+    expect(result.match(glitchPattern)?.length ?? 0).toBeLessThanOrEqual(5);
   });
 
   it("counts the glitches already written by the model", () => {
-    const already = "<a:glitch_jitter:1584018603219619900>".repeat(10);
+    const already = "<a:glitch_jitter:1584018603219619900>".repeat(5);
     const result = addGlitchPixels(`${already} a b c d`, () => 0);
-    expect(result.match(glitchPattern)?.length ?? 0).toBe(10);
+    expect(result.match(glitchPattern)?.length ?? 0).toBe(5);
   });
 });

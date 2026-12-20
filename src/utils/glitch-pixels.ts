@@ -7,8 +7,8 @@ export const GLITCH_PIXEL_IDS: Record<string, string> = {
 
 const GLITCH_PIXELS = Object.entries(GLITCH_PIXEL_IDS).map(([name, id]) => `<a:${name}:${id}>`);
 
-// Safety limits per message (10 glitches, and Discord's 2000 characters):
-const MAX_GLITCHES = 10;
+// Safety limits per message (5 glitches, and Discord's 2000 characters):
+const MAX_GLITCHES = 5;
 const MAX_LENGTH = 2000;
 
 /** Sprinkle glitch pixels between the words of a reply: a few in most messages, a message drowned in them from time to time */
