@@ -40,7 +40,7 @@ export const aiReplyTrigger = Effect.all([
       if (yield* excludedChannels.has(message.channelId)) return;
       if (message.channel.isThread() && message.channel.parentId !== null && (yield* excludedChannels.has(message.channel.parentId))) return;
 
-      // Accept a direct reply to the bot, an explicit mention, or any message from Bloop inside the AGENTS category:
+      // Accept a direct reply to the bot, an explicit mention, a mention of Bloop or any message from Bloop inside the AGENTS category:
       const DISCORD_BOT_ID = message.client.user.id;
       const DISCORD_BOT_NAME = yield* env.DISCORD_BOT_NAME;
       const isReplyToBot = message.type === MessageType.Reply && message.mentions.repliedUser?.id === DISCORD_BOT_ID;
@@ -48,7 +48,7 @@ export const aiReplyTrigger = Effect.all([
       const categoryId = message.channel.isThread() ? message.channel.parent?.parentId : message.channel.parentId;
       const mentionsBloop = message.mentions.has(BLOOP_BOT_ID, { ignoreEveryone: true, ignoreRoles: true, ignoreRepliedUser: true });
       if (isBloop && categoryId !== AGENTS_CATEGORY_ID) return;
-      if (!isBloop && !isReplyToBot && !mentionsBot && !mentionsBloop) return;
+      if (!isBloop && !isReplyToBot && !mentionsBot && !(mentionsBloop && categoryId === AGENTS_CATEGORY_ID)) return;
 
       // Answer Bloop only a few times per window:
       if (isBloop) {
