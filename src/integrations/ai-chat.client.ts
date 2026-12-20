@@ -12,11 +12,13 @@ import { Clock, Context, Effect, Layer, Option, Redacted, Schema } from "effect"
 const BAZAARLINK_BASE_URL = "https://api.bazaarlink.ai/v1";
 const BAZAARLINK_MODEL = "qwen/qwen3.7-flash:free";
 
-// Cheap Cloudflare models and their price in neurons per token (see the Workers AI pricing page, update both together): each call picks one at random, which varies the style and keeps the cost low:
+// Cloudflare models tried in this order (the next one is used when a model fails or answers nothing) and their price in neurons per token (see the Workers AI pricing page, update both together):
 const CLOUDFLARE_MODELS = [
-  { id: "@cf/google/gemma-4-26b-a4b-it", neuronsPerInputToken: 9091 / 1_000_000, neuronsPerOutputToken: 27_273 / 1_000_000 },
+  { id: "@cf/qwen/qwen3-30b-a3b-fp8", neuronsPerInputToken: 4625 / 1_000_000, neuronsPerOutputToken: 30_475 / 1_000_000 },
   { id: "@cf/zai-org/glm-4.7-flash", neuronsPerInputToken: 5500 / 1_000_000, neuronsPerOutputToken: 36_400 / 1_000_000 },
-  { id: "@cf/meta/llama-3.1-8b-instruct-fp8-fast", neuronsPerInputToken: 4119 / 1_000_000, neuronsPerOutputToken: 34_868 / 1_000_000 },
+  { id: "@cf/google/gemma-4-26b-a4b-it", neuronsPerInputToken: 9091 / 1_000_000, neuronsPerOutputToken: 27_273 / 1_000_000 },
+  { id: "@cf/meta/llama-3.2-3b-instruct", neuronsPerInputToken: 4625 / 1_000_000, neuronsPerOutputToken: 30_475 / 1_000_000 },
+  { id: "@cf/ibm-granite/granite-4.0-h-micro", neuronsPerInputToken: 1542 / 1_000_000, neuronsPerOutputToken: 10_158 / 1_000_000 },
 ] as const;
 // Limit what one Cloudflare call can cost: a short answer and only the end of the conversation (the latest message):
 const CLOUDFLARE_MAX_OUTPUT_TOKENS = 200;
@@ -176,32 +178,46 @@ export class AiChat extends Context.Service<AiChat, {
         model: CLOUDFLARE_MODELS[0].id,
         isAvailable: Effect.map(Clock.currentTimeMillis, (now) => cloudflareBudget.hasRoom(now)),
         generate: Effect.fn("AiChat.cloudflare")(function* (input) {
-          // Pick the model of this call, keep only the end of the conversation and reserve the worst-case cost before calling:
-          const cloudflareModel = CLOUDFLARE_MODELS[Math.floor(Math.random() * CLOUDFLARE_MODELS.length)] ?? CLOUDFLARE_MODELS[0];
+          // Keep only the end of the conversation:
           const conversation = input.conversation.slice(-CLOUDFLARE_MAX_CONVERSATION_CHARS);
           const estimatedInputTokens = Math.ceil((input.instructions.length + conversation.length) / CHARS_PER_TOKEN_ESTIMATE);
-          const reservedNeurons = estimatedInputTokens * cloudflareModel.neuronsPerInputToken + CLOUDFLARE_MAX_OUTPUT_TOKENS * cloudflareModel.neuronsPerOutputToken;
-          const reservedAt = yield* Clock.currentTimeMillis;
-          if (!cloudflareBudget.reserve(reservedAt, reservedNeurons)) {
-            return yield* new AiChatError({ message: "Cloudflare daily neuron budget reached", cause: new Error("budget"), retryAfterMs: FAILURE_COOLDOWN_MS });
+
+          // Try each model in order and move to the next one when it fails or answers nothing:
+          let lastError: AiChatError | undefined;
+          for (const cloudflareModel of CLOUDFLARE_MODELS) {
+            // Reserve the worst-case cost before calling:
+            const reservedNeurons = estimatedInputTokens * cloudflareModel.neuronsPerInputToken + CLOUDFLARE_MAX_OUTPUT_TOKENS * cloudflareModel.neuronsPerOutputToken;
+            const reservedAt = yield* Clock.currentTimeMillis;
+            if (!cloudflareBudget.reserve(reservedAt, reservedNeurons)) {
+              return yield* new AiChatError({ message: "Cloudflare daily neuron budget reached", cause: new Error("budget"), retryAfterMs: FAILURE_COOLDOWN_MS });
+            }
+
+            // Call the model, then replace the reservation by the real cost (or release it on failure):
+            const output = yield* callOpenAiCompatible({
+              name: "Cloudflare",
+              url: `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID.value}/ai/v1/chat/completions`,
+              apiKey: Redacted.value(CLOUDFLARE_API_TOKEN.value),
+              body: {
+                model: cloudflareModel.id,
+                max_tokens: CLOUDFLARE_MAX_OUTPUT_TOKENS,
+                messages: [{ role: "system", content: input.instructions }, { role: "user", content: conversation }],
+              },
+            }).pipe(
+              Effect.onError(() => Effect.flatMap(Clock.currentTimeMillis, (now) => Effect.sync(() => cloudflareBudget.settle(now, reservedNeurons, 0)))),
+              Effect.catch((error) => Effect.as(Effect.logWarning(`Cloudflare model ${cloudflareModel.id} failed, trying the next one: ${error.message}`), error)),
+            );
+            if (output instanceof AiChatError) {
+              lastError = output;
+              continue;
+            }
+
+            const actualNeurons = output.inputTokens === undefined || output.outputTokens === undefined ? reservedNeurons : output.inputTokens * cloudflareModel.neuronsPerInputToken + output.outputTokens * cloudflareModel.neuronsPerOutputToken;
+            cloudflareBudget.settle(yield* Clock.currentTimeMillis, reservedNeurons, actualNeurons);
+            yield* Effect.logInfo(`Cloudflare cost: about ${actualNeurons.toFixed(1)} neurons (${cloudflareModel.id})`);
+            return { ...output, model: cloudflareModel.id };
           }
 
-          // Call the model, then replace the reservation by the real cost (or release it on failure):
-          const output = yield* callOpenAiCompatible({
-            name: "Cloudflare",
-            url: `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID.value}/ai/v1/chat/completions`,
-            apiKey: Redacted.value(CLOUDFLARE_API_TOKEN.value),
-            body: {
-              model: cloudflareModel.id,
-              max_tokens: CLOUDFLARE_MAX_OUTPUT_TOKENS,
-              messages: [{ role: "system", content: input.instructions }, { role: "user", content: conversation }],
-            },
-          }).pipe(Effect.onError(() => Effect.flatMap(Clock.currentTimeMillis, (now) => Effect.sync(() => cloudflareBudget.settle(now, reservedNeurons, 0)))));
-
-          const actualNeurons = output.inputTokens === undefined || output.outputTokens === undefined ? reservedNeurons : output.inputTokens * cloudflareModel.neuronsPerInputToken + output.outputTokens * cloudflareModel.neuronsPerOutputToken;
-          cloudflareBudget.settle(yield* Clock.currentTimeMillis, reservedNeurons, actualNeurons);
-          yield* Effect.logInfo(`Cloudflare cost: about ${actualNeurons.toFixed(1)} neurons (${cloudflareModel.id})`);
-          return { ...output, model: cloudflareModel.id };
+          return yield* lastError ?? new AiChatError({ message: "No Cloudflare model is available", cause: new Error("no model"), retryAfterMs: FAILURE_COOLDOWN_MS });
         }),
       });
     }
