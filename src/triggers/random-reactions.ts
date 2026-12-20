@@ -8,7 +8,7 @@ import { Effect } from "effect";
 
 const AGENTS_CATEGORY_ID = "1574094410830844105";
 const SHUT_UP_WORDS = ["TG", "STFU", "GTFO", "BYE", "NUL", "SHUT"];
-const NO_REACTION_CHANCE = 0.5;
+const NO_REACTION_CHANCE = 0.9;
 // Weight of getting 1, 2, 3, 4 or 5 reactions:
 const REACTION_COUNT_WEIGHTS = [40, 28, 18, 10, 4];
 
@@ -36,7 +36,7 @@ export const randomReactionsTrigger = Effect.all([
         return;
       }
 
-      // Half of the messages get no reaction, the others get 1 to 5 distinct random emojis (the more, the rarer):
+      // 90% of the messages get no reaction, the others get 1 to 5 distinct random emojis (the more, the rarer):
       if (Math.random() < NO_REACTION_CHANCE) return;
       let roll = Math.random() * REACTION_COUNT_WEIGHTS.reduce((sum, weight) => sum + weight, 0);
       const reactionCount = REACTION_COUNT_WEIGHTS.findIndex((weight) => (roll -= weight) < 0) + 1;

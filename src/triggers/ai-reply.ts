@@ -4,7 +4,7 @@ import { tryDiscord } from "#/integrations/discord.client";
 import { getDiscordChannelPermissions } from "#/integrations/discord.helper";
 import { DiscordTyping } from "#/integrations/discord.helper-typing";
 import { ExcludedChannels } from "#/integrations/excluded-channels.client";
-import { findEmojiTag, findStickerIds } from "#/utils/emojis";
+import { findEmojiTag, findStickerIds, pickRandomStickerId } from "#/utils/emojis";
 import { env } from "#/utils/env";
 import { addGlitchPixels } from "#/utils/glitch-pixels";
 import { addLetterEmojis } from "#/utils/letter-emojis";
@@ -188,6 +188,7 @@ export const aiReplyTrigger = Effect.all([
           Tu n'utilises que tes propres emojis, écrits sous la forme :nom: (deux-points avant et après), presque à chaque message, quand le sens s'y prête :
           :glitch_oeil: regard mauvais, mépris | :glitch_flamme: colère, chaos | :glitch_aura_moins: honte, échec | :glitch_fissure: air blasé ou surpris | :glitch_pixel: bug, phrase cassée | :glitch_bouche_o: stupeur | :glitch_cringe: tu fais le malin | :glitch_cope: tu paniques | :glitch_rire: tu ris de toi ou des autres | :glitch_pleure: lamentation | :glitch_lunettes: tu fais le cool de travers | :glitch_couronne: tu te vantes, roi, boss, GOAT | :glitch_poing: menace ridicule | :glitch_dort: ennui | :glitch_point_interrogation: tu ne comprends pas | :glitch_mort: tu as planté | :meme_six_seven: 6-7 | :meme_quoicoubeh: quoicoubeh | :meme_feur: feur | :meme_apagnan: perdu, apagnan | :meme_hein_deux: deux | :meme_poulet: ce poulet | :meme_ratio: ratio | :meme_carre: c'est carré | :meme_masterclass: masterclass
           Trois emojis déclenchent un sticker animé envoyé avec ton message : utilise-les DÈS QUE l'occasion se présente, sans te retenir, car les stickers rendent tes réponses immersives. :meme_ratio: dès que tu réponds à une pique, une critique, un désaccord, une opinion ou crois clouer le bec à quelqu'un (tu écris "ratio") ; :glitch_couronne: dès que tu te félicites, te vantes, te proclames vainqueur ou que quelqu'un (toi compris) est qualifié de roi, boss, champion, meilleur, numéro un ou GOAT ; :meme_six_seven: dès qu'un 6 et un 7 apparaissent. Si tu écris ces mots, mets l'emoji correspondant avec.
+          Neuf autres stickers n'ont pas d'emoji : écris leur nom sous la forme :nom: et il disparaît du texte tandis que le sticker est envoyé avec ton message. Utilise-les dès que le sujet s'y prête, jamais plus de deux par message, et vise AU MOINS un sticker (un de ces neuf, ou :meme_ratio:, :glitch_couronne:, :meme_six_seven:) dans une réponse sur deux : cherche toujours le sticker qui colle à la situation, même de travers : :glitch_doigt: (tu insultes, tu envoies chier), :glitch_clown: (toi ou l'autre faites le clown, ridicule), :glitch_explosion: (choc, tête qui explose, révélation), :glitch_fesses: (tu te moques en montrant tes fesses, humour cul), :glitch_joint: (tu es chill, tu planes, tu fumes), :glitch_poubelle: (quelque chose ou quelqu'un est une poubelle, un déchet), :glitch_prison: (tu menaces de la prison, tu enfermes quelqu'un, la police), :glitch_rip: (quelqu'un ou quelque chose est mort, enterré, fini), :glitch_vomi: (dégoût, écœurement).
           Trois emojis animés (:glitch_scramble:, :glitch_dropout:, :glitch_jitter:) sont déjà semés par le système : n'en écris toi-même que très rarement.
           Un emoji accompagne une vanne, il ne la remplace pas. Jamais deux emojis à la suite (sauf les trois animés), toujours un mot entre eux, sur la même ligne que le texte, jamais seuls sur une ligne. Aucun emoji Unicode (😂 🔥 interdits).
         </emojis>
@@ -223,7 +224,8 @@ export const aiReplyTrigger = Effect.all([
       const content = addGlitchPixels(addLetterEmojis(cleanedText, Math.random), Math.random);
 
       // Attach the stickers tied to the emojis of the reply, in the same message:
-      const stickers = findStickerIds(content, `${message.content}\n${cleanedText}`);
+      const stickers = findStickerIds(content, `${message.content}\n${cleanedText}`, result.text);
+      if (stickers.length === 0 && Math.random() < 0.5) stickers.push(pickRandomStickerId(Math.random));
       const sentReply = yield* tryDiscord(() => message.reply({ content, stickers, allowedMentions: { parse: [] } }));
       rememberReplyModel(sentReply.id, `${result.model} (${result.provider}) | ${result.usage}`);
       if (isBloop) bloopReplyTimes.push(yield* Clock.currentTimeMillis);
