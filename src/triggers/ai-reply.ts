@@ -17,6 +17,8 @@ import { randomUUID } from "node:crypto";
 
 const NO_QUOTA_REPLY = "J'ai trop bossé aujourd'hui, je cherche un financement pour tourner 24/7. Réveillez-moi quand le budget passe.";
 const DISCORD_MAX_MESSAGE_LENGTH = 2000;
+const MAX_GENERATION_ATTEMPTS = 2;
+const MIN_REPLY_LETTERS = 3;
 
 // Bloop is the friendly twin bot: Glitch answers each of its messages in the AGENTS category, within a small free-tier budget:
 const BLOOP_BOT_ID = "1570496610612412436";
@@ -202,23 +204,28 @@ export const aiReplyTrigger = Effect.all([
         </format>
       `;
 
-      // Generate the reply with the first AI provider that works (OpenRouter, then BazaarLink, then Cloudflare):
-      const result = yield* (yield* AiChat).generate({ instructions, conversation });
-      yield* Effect.logInfo(`Context: ${result.provider} | ${result.usage}`);
-
-      // Send the reply without pinging anyone:
+      // Generate the reply with the first AI provider that works (OpenRouter, then BazaarLink, then Cloudflare), and try once more when the reply holds no words (only emojis or sticker names):
       // Rewrite emoji names to Discord syntax, keep the first of adjacent emojis, drop unknown emoji names and native emojis and the leading bot name, and keep everything on one line:
-      const cleanedText = collapseLoops(result.text)
-        .replace(/(?:<a?:|:)?((?:glitch|meme)_[a-z_]+)(?::\d+>|:)?/gu, (_match, name: string) => findEmojiTag(name))
-        .replace(/:?(?:glitch|meme)_(?![a-z])/gu, "")
-        .replace(/(<:(?:glitch|meme)_[a-z_]+:\d+>)(?:\s*<:(?:glitch|meme)_[a-z_]+:\d+>)+/gu, "$1")
-        .replace(/\p{Extended_Pictographic}\uFE0F?/gu, "")
-        .replace(/\s*\n+\s*/gu, " ")
-        .replace(/ {2,}/gu, " ")
-        .replace(new RegExp(`^${DISCORD_BOT_NAME.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}\\s*(?:\\(toi\\))?\\s*:\\s*`, "iu"), "")
-        .trim()
-        .slice(0, DISCORD_MAX_MESSAGE_LENGTH);
-      if (cleanedText === "") return yield* Effect.logWarning("The model returned an empty reply");
+      let result = yield* (yield* AiChat).generate({ instructions, conversation });
+      let cleanedText = "";
+      for (let attempt = 1; attempt <= MAX_GENERATION_ATTEMPTS; attempt += 1) {
+        if (attempt > 1) result = yield* (yield* AiChat).generate({ instructions, conversation });
+        yield* Effect.logInfo(`Context: ${result.provider} | ${result.usage}`);
+        cleanedText = collapseLoops(result.text)
+          .replace(/(?:<a?:|:)?((?:glitch|meme)_[a-z_]+)(?::\d+>|:)?/gu, (_match, name: string) => findEmojiTag(name))
+          .replace(/:?(?:glitch|meme)_(?![a-z])/gu, "")
+          .replace(/(<:(?:glitch|meme)_[a-z_]+:\d+>)(?:\s*<:(?:glitch|meme)_[a-z_]+:\d+>)+/gu, "$1")
+          .replace(/\p{Extended_Pictographic}\uFE0F?/gu, "")
+          .replace(/\s*\n+\s*/gu, " ")
+          .replace(/ {2,}/gu, " ")
+          .replace(new RegExp(`^${DISCORD_BOT_NAME.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}\\s*(?:\\(toi\\))?\\s*:\\s*`, "iu"), "")
+          .trim()
+          .slice(0, DISCORD_MAX_MESSAGE_LENGTH);
+        if (cleanedText.replace(/<a?:\w+:\d+>/gu, "").replaceAll(/[^\p{L}\p{N}]/gu, "").length >= MIN_REPLY_LETTERS) break;
+        yield* Effect.logWarning(`Attempt ${String(attempt)}: the model returned no words: ${JSON.stringify(result.text)}`);
+        cleanedText = "";
+      }
+      if (cleanedText === "") return yield* Effect.logWarning("The model returned no usable reply");
 
       // Spell about one word in five with letter emojis, then sprinkle animated glitch pixels between the words (up to 5, within the 2000 characters):
       const content = addGlitchPixels(addLetterEmojis(cleanedText, Math.random), Math.random);
