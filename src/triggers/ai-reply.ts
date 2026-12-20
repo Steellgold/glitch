@@ -220,6 +220,7 @@ export const aiReplyTrigger = Effect.all([
 
         <format>
           1 ou 2 phrases très courtes, 120 caractères maximum au total, une seule vanne par message, sans salutation, liste ni offre d'aide. Si tu dépasses, tu as raté.
+          Ta réponse contient TOUJOURS des mots : une phrase de texte écrite en français, avec des mots, des verbes, du sens. Les emojis et les noms de stickers (:glitch_xxx:, :meme_xxx:) ne sont PAS des mots : ils s'ajoutent au texte, jamais à sa place. Un message fait seulement d'emojis ou de noms de stickers est une erreur grave et il sera jeté.
         </format>
       `;
 
