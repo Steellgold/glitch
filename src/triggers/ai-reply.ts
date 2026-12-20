@@ -8,6 +8,7 @@ import { findEmojiTag, findStickerIds } from "#/utils/emojis";
 import { env } from "#/utils/env";
 import { addGlitchPixels } from "#/utils/glitch-pixels";
 import { addLetterEmojis } from "#/utils/letter-emojis";
+import { rememberReplyModel } from "#/utils/reply-models";
 import { trigger } from "#/utils/trigger";
 import dedent from "dedent";
 import { MessageType, PermissionFlagsBits } from "discord.js";
@@ -223,7 +224,8 @@ export const aiReplyTrigger = Effect.all([
 
       // Attach the stickers tied to the emojis of the reply, in the same message:
       const stickers = findStickerIds(content);
-      yield* tryDiscord(() => message.reply({ content, stickers, allowedMentions: { parse: [] } }));
+      const sentReply = yield* tryDiscord(() => message.reply({ content, stickers, allowedMentions: { parse: [] } }));
+      rememberReplyModel(sentReply.id, `${result.model} (${result.provider}) | ${result.usage}`);
       if (isBloop) bloopReplyTimes.push(yield* Clock.currentTimeMillis);
       yield* Effect.logInfo(`Reply: ${JSON.stringify(content)}`);
       yield* Effect.logInfo(`Reply finished in ${String((yield* Clock.currentTimeMillis) - startedAt)}ms`);

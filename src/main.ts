@@ -13,6 +13,7 @@ import { discordPresenceTrigger } from "#/triggers/discord-presence";
 import { excludeChannelCommandTrigger } from "#/triggers/exclude-channel-command";
 import { openRouterQuotaTrigger } from "#/triggers/openrouter-quota";
 import { randomReactionsTrigger } from "#/triggers/random-reactions";
+import { replyModelCommandTrigger } from "#/triggers/reply-model-command";
 import { statsCommandTrigger } from "#/triggers/stats-command";
 import { env } from "#/utils/env";
 import { loggerLayer } from "#/utils/logger";
@@ -30,6 +31,7 @@ const main = Effect.gen(function* () {
   yield* discordPresenceTrigger;
   yield* aiReplyTrigger;
   yield* randomReactionsTrigger;
+  yield* replyModelCommandTrigger;
   yield* openRouterQuotaTrigger;
   yield* statsCommandTrigger;
   yield* excludeChannelCommandTrigger;
