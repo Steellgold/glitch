@@ -4,7 +4,7 @@ import { tryDiscord } from "#/integrations/discord.client";
 import { getDiscordChannelPermissions } from "#/integrations/discord.helper";
 import { DiscordTyping } from "#/integrations/discord.helper-typing";
 import { ExcludedChannels } from "#/integrations/excluded-channels.client";
-import { findEmojiTag } from "#/utils/emojis";
+import { findEmojiTag, findStickerIds } from "#/utils/emojis";
 import { env } from "#/utils/env";
 import { addGlitchPixels } from "#/utils/glitch-pixels";
 import { trigger } from "#/utils/trigger";
@@ -249,7 +249,9 @@ export const aiReplyTrigger = Effect.all([
       // Sprinkle animated glitch pixels between the words (up to 50, within the 2000 characters):
       const content = addGlitchPixels(cleanedText, Math.random);
 
-      yield* tryDiscord(() => message.reply({ content, allowedMentions: { parse: [] } }));
+      // Attach the stickers tied to the emojis of the reply, in the same message:
+      const stickers = findStickerIds(content);
+      yield* tryDiscord(() => message.reply({ content, stickers, allowedMentions: { parse: [] } }));
       if (isBloop) bloopReplyTimes.push(yield* Clock.currentTimeMillis);
       yield* Effect.logInfo(`Reply: ${JSON.stringify(content)}`);
       yield* Effect.logInfo(`Reply finished in ${String((yield* Clock.currentTimeMillis) - startedAt)}ms`);

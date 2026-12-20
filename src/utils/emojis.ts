@@ -46,3 +46,14 @@ export const findEmojiTag = (name: string): string => {
   }
   return "";
 };
+
+// Stickers sent with a reply, keyed by the emoji that triggers them:
+const STICKER_IDS: Record<string, string> = {
+  meme_six_seven: "1584159943207157830",
+  glitch_couronne: "1584161150554079404",
+};
+
+/** Stickers to attach to a reply that contains the emojis they are tied to */
+export const findStickerIds = (content: string): string[] => Object.entries(STICKER_IDS)
+  .filter(([name]) => content.includes(EMOJI_TAGS.get(name) ?? name))
+  .map(([, id]) => id);

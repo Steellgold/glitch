@@ -1,4 +1,4 @@
-import { findEmojiTag } from "./emojis";
+import { findEmojiTag, findStickerIds } from "./emojis";
 import { describe, expect, it } from "vitest";
 
 describe("findEmojiTag", () => {
@@ -14,5 +14,19 @@ describe("findEmojiTag", () => {
 
   it("returns nothing for a name that matches no emoji", () => {
     expect(findEmojiTag("meme_chaos")).toBe("");
+  });
+});
+
+describe("findStickerIds", () => {
+  it("returns the sticker tied to the six seven emoji", () => {
+    expect(findStickerIds(`SIX SEVEEEEN ${findEmojiTag("meme_six_seven")}`)).toEqual(["1584159943207157830"]);
+  });
+
+  it("returns the sticker tied to the crown emoji", () => {
+    expect(findStickerIds(`Je suis le roi ${findEmojiTag("glitch_couronne")}`)).toEqual(["1584161150554079404"]);
+  });
+
+  it("returns nothing without a tied emoji", () => {
+    expect(findStickerIds("salut")).toEqual([]);
   });
 });
