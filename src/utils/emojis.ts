@@ -57,7 +57,12 @@ const STICKER_IDS: Record<string, string> = {
   glitch_explosion: "1584195200631443588",
   glitch_fesses: "1584195246403883009",
   glitch_joint: "1584195289042919464",
-  glitch_poubelle: "1584195339102068868",
+  glitch_poubelle: "1584204798662811750",
+  glitch_reverse: "1584204830505967718",
+  glitch_pistolet: "1584204724180361289",
+  glitch_moquerie: "1584204658195308677",
+  glitch_combat: "1584204610019790968",
+  glitch_ban: "1584204560044662814",
   glitch_prison: "1584195413433384981",
   glitch_rip: "1584195735631569066",
   glitch_vomi: "1584195777859690616",
@@ -79,6 +84,11 @@ const STICKER_KEYWORDS: Record<string, RegExp> = {
   glitch_poubelle: words(["poubelle*", "trash", "déchet*", "ordure*", "détritus", "sale", "sales", "crade*", "à jeter", "jeter", "jeté*", "benne", "décharge", "caca", "pourri*", "nul", "nulle", "nuls", "médiocre*", "pitoyable*", "minable*", "naze*", "moche*", "laid*", "horrible*", "affreux", "affreuse", "horreur", "torché*", "daube*", "bouse*", "merde", "poubelles", "recyclage", "recycler", "gâché*", "gaspillage", "raté*", "échec", "flop", "fail", "foirer", "foiré*", "bug*", "cassé*", "inutile*", "useless", "poussière", "vieux", "vieille", "périmé*", "moisi*", "puant*", "pue", "odeur"]),
   glitch_prison: words(["prison*", "taule", "police", "policier*", "flic*", "menotte*", "condamn*", "juge*", "tribunal", "procès", "avocat*", "amende*", "arrêté", "arrêter", "arrestation*", "gendarme*", "garde à vue", "coupable*", "innocent*", "crime*", "criminel*", "voleur*", "volé*", "voler", "vol", "délit*", "loi", "lois", "illégal*", "interdit*", "enfermé*", "enfermer", "cage", "barreaux", "perpétuité", "bagne", "sanction*", "bannir", "ban", "banni*", "kick", "mute", "muté*", "expulsé*", "règle", "règles", "modo", "modération", "admin", "signaler", "signalement", "report", "dénoncer", "police nationale", "justice", "tribunal", "SNCF"]),
   glitch_rip: words(["rip", "mort", "morte", "morts", "mourir", "meurs", "meurt", "mourra", "décédé*", "décès", "enterr*", "tombe", "tombes", "tombeau", "cimetière*", "cercueil*", "funérailles", "repose", "fini", "finie", "finis", "foutu*", "cuit", "cuite", "cramé*", "dead", "ded", "fantôme*", "zombie*", "squelette*", "crevé*", "game over", "adieu", "au revoir", "bye", "ciao", "à plus", "a plus", "à demain", "bonne nuit", "tchao", "j'abandonne", "abandon*", "plus rien", "terminé*", "c'est fini", "dernier", "dernière", "fin", "la fin", "disparu*", "disparaît", "perdu*", "plus jamais", "jamais plus", "hier", "avant", "souvenir*", "nostalgie", "regret*"]),
+  glitch_reverse: words(["reverse", "uno", "inverse*", "retourne*", "renvoie*", "renvoyer", "c'est toi", "toi-même", "toi même", "miroir", "ton tour", "retour à l'envoyeur", "l'inverse", "au contraire", "contraire", "boomerang", "même chose", "je te retourne", "qui dit", "c'est celui qui dit", "c'est toi le", "et toi", "et toi alors", "pareil", "pareille", "pareil pour toi", "même toi", "tu parles", "venant de toi", "ironie", "ironique", "paradoxe", "hypocrite*", "double", "retour"]),
+  glitch_pistolet: words(["pistolet*", "flingue*", "arme*", "tuer", "tue", "tues", "tuerai", "tir*", "viser", "vise", "cible*", "balle*", "pan", "exécut*", "fusil*", "gun", "shoot*", "braqu*", "menace*", "dernier mot", "dernier avertissement", "à bout portant", "buter", "descendre", "feu", "règlement de compte", "sniper*", "headshot", "kill*", "assassin*", "meurtre*", "mafia", "gangster*", "parrain", "revolver", "colt", "munitions", "gâchette", "attention", "danger", "dangereux", "dernière chance", "avertissement", "stop"]),
+  glitch_combat: words(["boxe*", "combat*", "frapper", "frappe*", "poing*", "coup de poing", "baston", "bagarre*", "taper", "tape", "tapé*", "castagne*", "violence", "violent*", "ko", "uppercut", "dérouille*", "défonce*", "pète la gueule", "cogner", "cogne*", "claque*", "gifle*", "punch*", "fight*", "vs", "1v1", "duel*", "viens", "dehors", "sortir", "ring", "round", "champion", "ceinture", "muscle*", "fort", "force", "colère", "énervé*", "rage", "furieux", "nerveux", "vener", "agacé*", "agace", "saoule", "ça me saoule", "ça m'énerve"]),
+  glitch_ban: words(["ban", "bannir", "banni*", "bannissement", "marteau", "juge*", "sanction*", "sentence*", "verdict", "exclu*", "viré*", "vire", "virer", "kick*", "expuls*", "modo*", "modération", "admin*", "mute*", "timeout", "règle*", "règlement", "interdit*", "stop", "dégage*", "bye", "ciao", "fini", "banhammer", "blacklist*", "liste noire", "exclusion", "suspendu*", "suspension", "interdiction", "autorité", "ordre", "décision", "jugement", "condamn*", "coupable*", "tribunal"]),
+  glitch_moquerie: words(["mdr*", "ptdr*", "lol", "haha*", "hihi*", "ahah*", "rire", "rires", "rigole*", "rigol*", "mort de rire", "xd", "lmao", "lmfao", "hilarant*", "drôle*", "marrant*", "blague*", "ridicul*", "pathétique*", "pitoyable*", "bouffon*", "clown*", "risée", "moquer", "moquerie*", "se moque", "humilié*", "nul", "nulle", "pleure*", "larmes", "trop drôle", "c'est fort", "j'en peux plus", "dead", "ratio", "cringe", "honte", "hontes", "gêne", "gênant*", "malaise", "triste", "dommage", "loser", "looser", "échec", "perdant*"]),
   glitch_vomi: words(["vomi*", "vomir", "dégueu*", "degueu*", "beurk", "berk", "écœur*", "ecoeur*", "écoeur*", "gerber", "gerbe*", "nauséeux", "nausée*", "malade*", "mal au cœur", "mal au coeur", "indigeste", "immonde*", "répugnant*", "infect*", "pourri*", "caca", "pipi", "pet", "prout", "diarrhée", "bave*", "glaire*", "toxique*", "poison*", "intoxiqué*", "mal au ventre", "ventre", "estomac", "bouffe", "manger", "mangé*", "repas", "kebab*", "mcdo", "dégoût*", "dégoût", "dégoûtant*", "dégoutant*", "gras", "graisse", "sauce", "fromage", "lait", "oeuf", "œuf", "cantine", "restaurant", "burger", "pizza", "tacos", "nourriture", "cuisine", "recette", "faim", "boire", "soif", "gueule de bois", "lendemain"]),
 };
 
@@ -97,3 +107,14 @@ export const pickRandomStickerId = (random: () => number): string => {
   const ids = Object.values(STICKER_IDS);
   return ids[Math.floor(random() * ids.length)] ?? "";
 };
+
+// The trash-throwing sticker shows the person it is thrown at, when that person is one of the bots:
+const TRASH_STICKER_ID = STICKER_IDS.glitch_poubelle ?? "";
+const TRASH_STICKER_BY_USER: Record<string, string> = {
+  "1574150367325855856": "1584205264721154160", // cum slayer
+  "1573860551610863766": "1584205148232745173", // archive9
+  "1570496610612412436": "1584205178846838934", // Bloop
+};
+
+/** Swap the generic trash sticker for the one showing the person who wrote the message, when there is one */
+export const personalizeStickerIds = (ids: string[], authorId: string): string[] => ids.map((id) => id === TRASH_STICKER_ID ? TRASH_STICKER_BY_USER[authorId] ?? id : id);
