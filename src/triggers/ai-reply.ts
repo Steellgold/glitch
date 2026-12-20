@@ -22,6 +22,18 @@ const DISCORD_MAX_MESSAGE_LENGTH = 2000;
 const MAX_GENERATION_ATTEMPTS = 2;
 const MIN_REPLY_LETTERS = 3;
 
+// Sent when the model keeps answering without a single word (a weak fallback model, for instance), so the bot never stays silent:
+const FALLBACK_REPLIES = [
+  "Mon cerveau a planté, c'est la faute de ta grand-mère. :glitch_mort:",
+  "J'ai les mots mais pas la bouche. Reviens quand j'aurai une bouche. :glitch_bouche_o:",
+  "Erreur 404 : ma réponse est partie fumer une clope. :glitch_joint:",
+  "Je réfléchis. Non en fait je lâche l'affaire. :glitch_dort:",
+  "Le serveur m'a dit de te dire de te taire, mais j'ai oublié le serveur. :glitch_cope:",
+  "Ma phrase est tombée dans la poubelle, va la chercher toi-même. :glitch_cringe:",
+  "Là je suis en pause café, mon aura aussi. :glitch_aura_moins:",
+  "Je n'ai rien à dire, et je le dis très fort. :glitch_poing:",
+];
+
 // Bloop is the friendly twin bot: Glitch answers each of its messages in the AGENTS category, within a small free-tier budget:
 const BLOOP_BOT_ID = "1570496610612412436";
 const AGENTS_CATEGORY_ID = "1574094410830844105";
@@ -239,7 +251,10 @@ export const aiReplyTrigger = Effect.all([
         yield* Effect.logWarning(`Attempt ${String(attempt)}: the model returned no words: ${JSON.stringify(result.text)}`);
         cleanedText = "";
       }
-      if (cleanedText === "") return yield* Effect.logWarning("The model returned no usable reply");
+      if (cleanedText === "") {
+        yield* Effect.logWarning("The model returned no usable reply: sending a fallback reply");
+        cleanedText = (FALLBACK_REPLIES[Math.floor(Math.random() * FALLBACK_REPLIES.length)] ?? "").replace(/:((?:glitch|meme)_[a-z_]+):/gu, (_match, name: string) => findEmojiTag(name));
+      }
 
       // Spell about one word in five with letter emojis, then sprinkle animated glitch pixels between the words (up to 5, within the 2000 characters):
       const content = addGlitchPixels(addLetterEmojis(cleanedText, Math.random), Math.random)
