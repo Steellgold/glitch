@@ -27,7 +27,7 @@ guide doesn't cover, search through the source code in `node_modules/effect/src`
 - Start an AI response when the message explicitly `@` mentions the bot or replies directly to a message from the bot. A direct reply is sufficient with or without Discord's automatic reply ping. Role mentions and `@everyone` are insufficient on their own.
 - Answer every message from Bloop (`1570496610612412436`, the friendly twin bot) inside the **AGENTS** category, at most 3 replies per 5 minutes and with its message cut to 300 characters, because the model is free-tier.
 - Change prompts sent to the model only when the user explicitly requests the change. Preserve the bot's behavior unless the user explicitly requests a behavior change.
-- Keep the bot free of user assistance and user data: no tools, no saved messages, users or channels. The only persistence is the SQLite statistics database ([src/integrations/stats.client.ts](src/integrations/stats.client.ts)), which counts AI requests and tokens per provider and never stores any content or identity.
+- Keep the bot free of user assistance and user data: no tools, no saved messages or users. The only persistence is the SQLite file (`STATS_DB_PATH`): the statistics database ([src/integrations/stats.client.ts](src/integrations/stats.client.ts)), which counts AI requests and tokens per provider and never stores any content or identity, and the list of channels excluded by the owner with `/salon-exclusion` ([src/integrations/excluded-channels.client.ts](src/integrations/excluded-channels.client.ts)), where the bot never answers nor acts.
 
 ## Discord Agent Rules
 

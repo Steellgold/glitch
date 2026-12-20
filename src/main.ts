@@ -3,11 +3,13 @@ import { AiChat } from "#/integrations/ai-chat.client";
 import { AiModel } from "#/integrations/ai-sdk.client";
 import { DiscordClient, tryDiscord } from "#/integrations/discord.client";
 import { DiscordTyping } from "#/integrations/discord.helper-typing";
+import { ExcludedChannels } from "#/integrations/excluded-channels.client";
 import { OpenRouterSdk } from "#/integrations/openrouter.client";
 import { OpenRouterQuota } from "#/integrations/openrouter.helper-quota";
 import { AiStats } from "#/integrations/stats.client";
 import { aiReplyTrigger } from "#/triggers/ai-reply";
 import { discordPresenceTrigger } from "#/triggers/discord-presence";
+import { excludeChannelCommandTrigger } from "#/triggers/exclude-channel-command";
 import { openRouterQuotaTrigger } from "#/triggers/openrouter-quota";
 import { statsCommandTrigger } from "#/triggers/stats-command";
 import { env } from "#/utils/env";
@@ -27,6 +29,7 @@ const main = Effect.gen(function* () {
   yield* aiReplyTrigger;
   yield* openRouterQuotaTrigger;
   yield* statsCommandTrigger;
+  yield* excludeChannelCommandTrigger;
 
   // Connect to Discord:
   const DISCORD_BOT_TOKEN = yield* env.DISCORD_BOT_TOKEN;
@@ -43,6 +46,7 @@ const clientsLayer = Layer.mergeAll(
   OpenRouterSdk.layer,
   OpenRouterQuota.layer,
   AiStats.layer,
+  ExcludedChannels.layer,
 );
 const aiLayer = AiChat.layer.pipe(Layer.provide(AiModel.layer));
 const servicesLayer = Layer.mergeAll(DiscordTyping.layer, aiLayer).pipe(Layer.provideMerge(clientsLayer));

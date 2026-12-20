@@ -55,14 +55,14 @@ const totalsByProvider = (rows: StatsSummaryRow[]) => {
   return [...totals.values()].sort((first, second) => second.requests - first.requests);
 };
 
-/** Paint a dark image of the given height and return it as a PNG */
+/** Paint a dark section of the given height */
 const render = (height: number, paint: (ctx: SKRSContext2D) => void) => {
   const canvas = createCanvas(WIDTH, height);
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = COLORS.background;
   ctx.fillRect(0, 0, WIDTH, height);
   paint(ctx);
-  return canvas.toBuffer("image/png");
+  return canvas;
 };
 
 const drawCard = (ctx: SKRSContext2D, x: number, y: number, width: number, height: number) => {
@@ -87,7 +87,7 @@ const drawBar = (ctx: SKRSContext2D, x: number, y: number, width: number, height
   ctx.fill();
 };
 
-/** Render the charts of the /stats command: key numbers, requests per provider, requests per day and token share */
+/** Render the /stats dashboard as one PNG: key numbers, requests per provider, requests per day and token share */
 export const renderStatsCharts = (summaryRows: StatsSummaryRow[], dailyRows: StatsSummaryRow[], now: number) => {
   const providers = totalsByProvider(summaryRows);
   const requests = providers.reduce((sum, item) => sum + item.requests, 0);
@@ -205,5 +205,14 @@ export const renderStatsCharts = (summaryRows: StatsSummaryRow[], dailyRows: Sta
     }
   });
 
-  return { overview, providers: providersImage, days: daysImage, tokens: tokensImage };
+  // Stack the sections into a single image:
+  const sections = [overview, providersImage, daysImage, tokensImage];
+  const dashboard = createCanvas(WIDTH, sections.reduce((sum, section) => sum + section.height, 0));
+  const dashboardContext = dashboard.getContext("2d");
+  let top = 0;
+  for (const section of sections) {
+    dashboardContext.drawImage(section, 0, top);
+    top += section.height;
+  }
+  return dashboard.toBuffer("image/png");
 };

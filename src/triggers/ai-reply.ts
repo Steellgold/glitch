@@ -3,6 +3,7 @@ import { AiChat } from "#/integrations/ai-chat.client";
 import { tryDiscord } from "#/integrations/discord.client";
 import { getDiscordChannelPermissions } from "#/integrations/discord.helper";
 import { DiscordTyping } from "#/integrations/discord.helper-typing";
+import { ExcludedChannels } from "#/integrations/excluded-channels.client";
 import { findEmojiTag } from "#/utils/emojis";
 import { env } from "#/utils/env";
 import { addGlitchPixels } from "#/utils/glitch-pixels";
@@ -33,6 +34,11 @@ export const aiReplyTrigger = Effect.all([
       if (message.author.bot && !isBloop) return;
       if (!message.channel.isSendable()) return;
       if (!message.member) return;
+
+      // Stay silent in excluded channels (and in the threads of an excluded channel):
+      const excludedChannels = yield* ExcludedChannels;
+      if (yield* excludedChannels.has(message.channelId)) return;
+      if (message.channel.isThread() && message.channel.parentId !== null && (yield* excludedChannels.has(message.channel.parentId))) return;
 
       // Accept a direct reply to the bot, an explicit mention, or any message from Bloop inside the AGENTS category:
       const DISCORD_BOT_ID = message.client.user.id;

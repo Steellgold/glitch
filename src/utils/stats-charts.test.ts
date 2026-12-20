@@ -19,13 +19,13 @@ const row = (period: string, provider: string, requests: number): StatsSummaryRo
 const isPng = (image: Buffer) => image.subarray(1, 4).toString() === "PNG";
 
 describe("renderStatsCharts", () => {
-  it("renders four PNG images from data", () => {
+  it("renders one PNG image from data", () => {
     const charts = renderStatsCharts([row("total", "openrouter", 10), row("total", "cloudflare", 3)], [row("2026-12-20", "openrouter", 4)], Date.parse("2026-12-20T10:00:00Z"));
-    expect(Object.values(charts).every(isPng)).toBe(true);
+    expect(isPng(charts)).toBe(true);
   });
 
-  it("renders four PNG images without any data", () => {
+  it("renders one PNG image without any data", () => {
     const charts = renderStatsCharts([], [], Date.now());
-    expect(Object.values(charts).every(isPng)).toBe(true);
+    expect(isPng(charts)).toBe(true);
   });
 });
