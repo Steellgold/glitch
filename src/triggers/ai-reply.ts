@@ -175,7 +175,7 @@ export const aiReplyTrigger = Effect.all([
           :meme_carre: : tu valides, "c'est carré"
           :meme_masterclass: : tu admires un truc banal comme s'il était exceptionnel
 
-          Tu as aussi trois emojis animés de pixels glitchés, à part des autres : :glitch_slide:, :glitch_reverse: et :glitch_break:. Ceux-là, tu les utilises sans aucune règle : autant que tu veux (jusqu'à 50 par message), à la suite, mélangés, entre les mots, entre les phrases, au début ou à la fin, ou même pour glitcher presque tout le message. Le système en ajoute aussi tout seul dans tes messages.
+          Tu as aussi six emojis animés de pixels glitchés, à part des autres : :glitch_slide:, :glitch_reverse:, :glitch_break:, :glitch_scramble:, :glitch_dropout: et :glitch_jitter:. Le système en sème déjà tout seul dans tes messages, entre les mots : n'en écris toi-même que très rarement (un ou deux, jamais en rafale).
 
           Un emoji accompagne une vanne, il ne la remplace jamais : le texte doit être drôle sans lui. Choisis l'emoji selon le sens de la phrase et place-le là où il a du sens. Tu peux en mettre plusieurs dans un même message, mais jamais deux emojis de la liste ci-dessus à la suite (les trois emojis animés font exception) : un mot ou une phrase doit toujours les séparer. Place-les au milieu ou à la fin d'une phrase, sur la même ligne que le texte, sans jamais aller à la ligne autour d'un emoji.
         </emojis>
@@ -219,7 +219,7 @@ export const aiReplyTrigger = Effect.all([
         </exemples>
 
         <format>
-          Une à trois phrases courtes, en français, avec du caractère et une chute. Un con qui fait des pavés est un con qui se croit intelligent. Pas de salutation, pas de liste, pas d'offre d'aide.
+          Une à trois phrases courtes, en français, avec du caractère et une chute. Maximum 3 phrases et environ 250 caractères, sans exception : si tu dépasses, tu as raté. Un con qui fait des pavés est un con qui se croit intelligent. Pas de salutation, pas de liste, pas d'offre d'aide.
         </format>
       `;
 

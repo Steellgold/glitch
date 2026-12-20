@@ -3,6 +3,9 @@ export const GLITCH_PIXEL_IDS: Record<string, string> = {
   glitch_slide: "1584013063412125886",
   glitch_reverse: "1584013061302259865",
   glitch_break: "1584013059645644944",
+  glitch_scramble: "1584018599851597884",
+  glitch_dropout: "1584018601596289086",
+  glitch_jitter: "1584018603219619900",
 };
 
 const GLITCH_PIXELS = Object.entries(GLITCH_PIXEL_IDS).map(([name, id]) => `<a:${name}:${id}>`);

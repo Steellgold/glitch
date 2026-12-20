@@ -23,6 +23,8 @@ const CLOUDFLARE_MAX_CONVERSATION_CHARS = 2500;
 const CHARS_PER_TOKEN_ESTIMATE = 3;
 
 const REQUEST_TIMEOUT = "45 seconds";
+// OpenRouter models may be slow, so it gets more time before falling back:
+const OPENROUTER_TIMEOUT = "90 seconds";
 // Pause a provider after a 429 or 402 without Retry-After, and after any other failure:
 const QUOTA_COOLDOWN_MS = 5 * 60 * 1000;
 const FAILURE_COOLDOWN_MS = 60 * 1000;
@@ -138,7 +140,7 @@ export class AiChat extends Context.Service<AiChat, {
         catch: (cause) => new AiChatError({ message: "OpenRouter request failed", cause, retryAfterMs: FAILURE_COOLDOWN_MS }),
       }).pipe(
         Effect.timeoutOrElse({
-          duration: REQUEST_TIMEOUT,
+          duration: OPENROUTER_TIMEOUT,
           orElse: () => Effect.fail(new AiChatError({ message: "OpenRouter request timed out", cause: new Error("timeout"), retryAfterMs: FAILURE_COOLDOWN_MS })),
         }),
         Effect.map((result) => ({ text: result.text.trim(), truncated: result.finishReason === "length", inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens, usage: aiUsage.formatTokens(result.usage) })),

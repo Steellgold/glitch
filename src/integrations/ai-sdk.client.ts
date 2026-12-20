@@ -23,6 +23,7 @@ export class AiModel extends Context.Service<AiModel, Exclude<LanguageModel, str
       },
     });
 
-    return openRouterProvider(OPENROUTER_MODEL);
+    // Disable reasoning: replies are short jokes, and thinking tokens make the request slow and costly:
+    return openRouterProvider(OPENROUTER_MODEL, { reasoning: { effort: "none" } });
   }));
 }
