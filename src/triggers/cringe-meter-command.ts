@@ -1,6 +1,7 @@
 import { AiChat } from "#/integrations/ai-chat.client";
 import { tryDiscord } from "#/integrations/discord.client";
 import { ExcludedChannels } from "#/integrations/excluded-channels.client";
+import { renderCringeMeter } from "#/utils/cringe-meter";
 import { trigger } from "#/utils/trigger";
 import dedent from "dedent";
 import { ApplicationCommandType, ContextMenuCommandBuilder, MessageFlags } from "discord.js";
@@ -8,7 +9,6 @@ import { Effect, Schema } from "effect";
 
 const COMMAND_NAME = "Baromètre de gênance";
 const MAX_MESSAGE_LENGTH = 1000;
-const BAR_SIZE = 10;
 
 export class CringeMeterError extends Schema.TaggedError<CringeMeterError>()("CringeMeterError", {
   message: Schema.String,
@@ -69,10 +69,8 @@ export const cringeMeterCommandTrigger = Effect.all([
       const score = Math.min(100, Number(match[0]));
 
       // Show the score with a bar, without pinging anyone:
-      const filled = Math.round(score / 100 * BAR_SIZE);
-      const bar = "▓".repeat(filled) + "░".repeat(BAR_SIZE - filled);
       yield* tryDiscord(() => interaction.editReply({
-        content: `Gênance du message de <@${interaction.targetMessage.author.id}> : **${String(score)}/100**\n${bar}`,
+        content: `Message de <@${interaction.targetMessage.author.id}>\n${renderCringeMeter(score)}`,
         allowedMentions: { parse: [] },
       }));
     }),

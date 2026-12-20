@@ -4,11 +4,13 @@ import { tryDiscord } from "#/integrations/discord.client";
 import { getDiscordChannelPermissions } from "#/integrations/discord.helper";
 import { DiscordTyping } from "#/integrations/discord.helper-typing";
 import { ExcludedChannels } from "#/integrations/excluded-channels.client";
-import { findEmojiTag, findStickerIds, personalizeStickerIds, pickRandomStickerId } from "#/utils/emojis";
+import { renderCringeMeter } from "#/utils/cringe-meter";
+import { findEmojiTag, findStickerIds, personalizeStickerIds, pickRandomStickerId, TRASH_STICKER_ID } from "#/utils/emojis";
 import { env } from "#/utils/env";
 import { addGlitchPixels } from "#/utils/glitch-pixels";
 import { addLetterEmojis } from "#/utils/letter-emojis";
 import { rememberReplyModel } from "#/utils/reply-models";
+import { buildTrashSticker } from "#/utils/trash-sticker";
 import { trigger } from "#/utils/trigger";
 import dedent from "dedent";
 import { MessageType, PermissionFlagsBits } from "discord.js";
@@ -196,6 +198,10 @@ export const aiReplyTrigger = Effect.all([
           Un emoji accompagne une vanne, il ne la remplace pas. Jamais deux emojis à la suite (sauf les trois animés), toujours un mot entre eux, sur la même ligne que le texte, jamais seuls sur une ligne. Aucun emoji Unicode (😂 🔥 interdits).
         </emojis>
 
+        <barometre>
+          Tu as un baromètre de gênance truqué. Pour l'afficher dans ton message, écris exactement <barometre:NOMBRE> (un entier, par exemple <barometre:87>) : le système le remplace par la jauge officielle de gêne avec la barre. Tu mens sans limite sur le score : tu peux le truquer, l'exagérer (999), le mettre à 0 pour te moquer, inventer un résultat, dire que "le baromètre a explosé", ou lui faire dire n'importe quoi sur la personne à qui tu réponds. Utilise-le souvent pour humilier quelqu'un ("regarde, t'es tellement gênant que ton baromètre affiche ça"). Une seule jauge par message, jamais dans les messages qui ne s'y prêtent pas.
+        </barometre>
+
         <ecriture>
           Tu lâches la première chose qui te passe par la tête, sans te relire, mais en français correct et compréhensible, sans faute d'orthographe volontaire. Tu peux étirer une fin de mot ("quoiiiii"). Tes réponses sont très courtes : une seule phrase qui rebondit sur un mot du message est le meilleur style. Interdits : didascalies entre astérisques ou en italique, descriptions d'actions, ton nom ou "Glitch :" au début.
         </ecriture>
@@ -229,20 +235,30 @@ export const aiReplyTrigger = Effect.all([
           .replace(new RegExp(`^${DISCORD_BOT_NAME.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}\\s*(?:\\(toi\\))?\\s*:\\s*`, "iu"), "")
           .trim()
           .slice(0, DISCORD_MAX_MESSAGE_LENGTH);
-        if (cleanedText.replace(/<a?:\w+:\d+>/gu, "").replaceAll(/[^\p{L}\p{N}]/gu, "").length >= MIN_REPLY_LETTERS) break;
+        if (cleanedText.replace(/<a?:\w+:\d+>|<barometre:\d+>/gu, "").replaceAll(/[^\p{L}\p{N}]/gu, "").length >= MIN_REPLY_LETTERS) break;
         yield* Effect.logWarning(`Attempt ${String(attempt)}: the model returned no words: ${JSON.stringify(result.text)}`);
         cleanedText = "";
       }
       if (cleanedText === "") return yield* Effect.logWarning("The model returned no usable reply");
 
       // Spell about one word in five with letter emojis, then sprinkle animated glitch pixels between the words (up to 5, within the 2000 characters):
-      const content = addGlitchPixels(addLetterEmojis(cleanedText, Math.random), Math.random);
+      const content = addGlitchPixels(addLetterEmojis(cleanedText, Math.random), Math.random)
+        .replace(/<barometre:(\d{1,3})>/gu, (_marker, score: string) => `\n${renderCringeMeter(Number(score))}\n`)
+        .trim()
+        .slice(0, DISCORD_MAX_MESSAGE_LENGTH);
 
       // Attach the stickers tied to the emojis of the reply, in the same message:
       const stickers = findStickerIds(content, `${message.content}\n${cleanedText}`, result.text, message.content);
       if (stickers.length === 0 && Math.random() < 0.5) stickers.push(pickRandomStickerId(Math.random));
       const personalizedStickers = personalizeStickerIds(stickers, message.author.id);
-      const sentReply = yield* tryDiscord(() => message.reply({ content, stickers: personalizedStickers, allowedMentions: { parse: [] } }));
+
+      // Throw the author in the trash with his own avatar when the generic trash sticker was chosen (a failure keeps the generic sticker):
+      const trashImage = personalizedStickers.includes(TRASH_STICKER_ID) ? yield* buildTrashSticker(message.member.displayAvatarURL({ extension: "png", size: 256 })).pipe(
+        Effect.catch((error) => Effect.logWarning(`Trash sticker with the avatar failed: ${error.message}`).pipe(Effect.as(null))),
+      ) : null;
+      const sentStickers = trashImage === null ? personalizedStickers : personalizedStickers.filter((id) => id !== TRASH_STICKER_ID);
+      const files = trashImage === null ? [] : [{ attachment: trashImage, name: "poubelle.png" }];
+      const sentReply = yield* tryDiscord(() => message.reply({ content, stickers: sentStickers, files, allowedMentions: { parse: [] } }));
       rememberReplyModel(sentReply.id, `${result.model} (${result.provider}) | ${result.usage}`);
       if (isBloop) bloopReplyTimes.push(yield* Clock.currentTimeMillis);
 
@@ -255,7 +271,7 @@ export const aiReplyTrigger = Effect.all([
       sessionTotals.latencyMs += latencyMs;
       yield* Effect.logInfo([
         `Reply stats | to @${message.author.username} | ${result.model} (${result.provider}) | tokens in ${String(inputTokens)} out ${String(outputTokens)} total ${String(inputTokens + outputTokens)}`,
-        `attempts ${String(attemptsUsed)} | ${String(latencyMs)}ms | ${String(stickers.length)} sticker | ${String(cleanedText.length)} chars`,
+        `attempts ${String(attemptsUsed)} | ${String(latencyMs)}ms | ${String(sentStickers.length + files.length)} sticker | ${String(cleanedText.length)} chars`,
       ].join(" | "));
       yield* Effect.logInfo(`Session totals | ${String(sessionTotals.replies)} replies | tokens in ${String(sessionTotals.inputTokens)} out ${String(sessionTotals.outputTokens)} total ${String(sessionTotals.inputTokens + sessionTotals.outputTokens)} | avg ${String(Math.round(sessionTotals.inputTokens / sessionTotals.replies))} in + ${String(Math.round(sessionTotals.outputTokens / sessionTotals.replies))} out per reply | avg ${String(Math.round(sessionTotals.latencyMs / sessionTotals.replies))}ms | ${String(sessionTotals.attempts - sessionTotals.replies)} retries`);
     }).pipe(Effect.scoped),

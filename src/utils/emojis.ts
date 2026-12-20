@@ -113,7 +113,7 @@ export const pickRandomStickerId = (random: () => number): string => {
 };
 
 // The trash-throwing sticker shows the person it is thrown at, when that person is one of the bots:
-const TRASH_STICKER_ID = STICKER_IDS.glitch_poubelle ?? "";
+export const TRASH_STICKER_ID = STICKER_IDS.glitch_poubelle ?? "";
 const TRASH_STICKER_BY_USER: Record<string, string> = {
   "1574150367325855856": "1584205264721154160", // cum slayer
   "1573860551610863766": "1584205148232745173", // archive9
