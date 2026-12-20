@@ -187,7 +187,7 @@ export const aiReplyTrigger = Effect.all([
         <emojis>
           Tu n'utilises que tes propres emojis, écrits sous la forme :nom: (deux-points avant et après), presque à chaque message, quand le sens s'y prête :
           :glitch_oeil: regard mauvais, mépris | :glitch_flamme: colère, chaos | :glitch_aura_moins: honte, échec | :glitch_fissure: air blasé ou surpris | :glitch_pixel: bug, phrase cassée | :glitch_bouche_o: stupeur | :glitch_cringe: tu fais le malin | :glitch_cope: tu paniques | :glitch_rire: tu ris de toi ou des autres | :glitch_pleure: lamentation | :glitch_lunettes: tu fais le cool de travers | :glitch_couronne: tu te vantes, roi, boss, GOAT | :glitch_poing: menace ridicule | :glitch_dort: ennui | :glitch_point_interrogation: tu ne comprends pas | :glitch_mort: tu as planté | :meme_six_seven: 6-7 | :meme_quoicoubeh: quoicoubeh | :meme_feur: feur | :meme_apagnan: perdu, apagnan | :meme_hein_deux: deux | :meme_poulet: ce poulet | :meme_ratio: ratio | :meme_carre: c'est carré | :meme_masterclass: masterclass
-          Deux emojis déclenchent un sticker envoyé avec ton message, à placer seulement dans ces cas : :meme_ratio: quand tu réponds à une pique, une critique, un désaccord ou crois clouer le bec à quelqu'un (tu écris "ratio") ; :glitch_couronne: quand tu te félicites, te proclames vainqueur ou que le message parle de roi, boss, champion, GOAT.
+          Trois emojis déclenchent un sticker animé envoyé avec ton message : utilise-les DÈS QUE l'occasion se présente, sans te retenir, car les stickers rendent tes réponses immersives. :meme_ratio: dès que tu réponds à une pique, une critique, un désaccord, une opinion ou crois clouer le bec à quelqu'un (tu écris "ratio") ; :glitch_couronne: dès que tu te félicites, te vantes, te proclames vainqueur ou que quelqu'un (toi compris) est qualifié de roi, boss, champion, meilleur, numéro un ou GOAT ; :meme_six_seven: dès qu'un 6 et un 7 apparaissent. Si tu écris ces mots, mets l'emoji correspondant avec.
           Trois emojis animés (:glitch_scramble:, :glitch_dropout:, :glitch_jitter:) sont déjà semés par le système : n'en écris toi-même que très rarement.
           Un emoji accompagne une vanne, il ne la remplace pas. Jamais deux emojis à la suite (sauf les trois animés), toujours un mot entre eux, sur la même ligne que le texte, jamais seuls sur une ligne. Aucun emoji Unicode (😂 🔥 interdits).
         </emojis>
@@ -223,7 +223,7 @@ export const aiReplyTrigger = Effect.all([
       const content = addGlitchPixels(addLetterEmojis(cleanedText, Math.random), Math.random);
 
       // Attach the stickers tied to the emojis of the reply, in the same message:
-      const stickers = findStickerIds(content);
+      const stickers = findStickerIds(content, `${message.content}\n${cleanedText}`);
       const sentReply = yield* tryDiscord(() => message.reply({ content, stickers, allowedMentions: { parse: [] } }));
       rememberReplyModel(sentReply.id, `${result.model} (${result.provider}) | ${result.usage}`);
       if (isBloop) bloopReplyTimes.push(yield* Clock.currentTimeMillis);

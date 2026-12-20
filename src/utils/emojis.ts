@@ -54,7 +54,14 @@ const STICKER_IDS: Record<string, string> = {
   meme_ratio: "1584162769484386375",
 };
 
-/** Stickers to attach to a reply that contains the emojis they are tied to */
-export const findStickerIds = (content: string): string[] => Object.entries(STICKER_IDS)
-  .filter(([name]) => content.includes(EMOJI_TAGS.get(name) ?? name))
+// Words that also trigger a sticker, in the reply or in the message it answers:
+const STICKER_KEYWORDS: Record<string, RegExp> = {
+  meme_six_seven: /\b(?:6[\s-]?7|67|six[\s-]?seven|6h07)\b/iu,
+  glitch_couronne: /\b(?:goat|roi|reine|boss|champion|champions|vainqueur|gagné|gagne|numéro un|numero un|meilleur|meilleure|king|gg)\b/iu,
+  meme_ratio: /\bratio\b/iu,
+};
+
+/** Stickers to attach to a reply: those tied to its emojis, or to keywords of the reply or of the message it answers */
+export const findStickerIds = (content: string, plainText: string): string[] => Object.entries(STICKER_IDS)
+  .filter(([name]) => content.includes(EMOJI_TAGS.get(name) ?? name) || STICKER_KEYWORDS[name]?.test(plainText) === true)
   .map(([, id]) => id);
