@@ -25,10 +25,14 @@ const providerColor = (provider: string) => PROVIDER_COLORS[provider] ?? COLORS.
 /** Format an integer the French way, with plain spaces (the narrow no-break space is missing from many fonts) */
 const formatNumber = (value: number) => value.toLocaleString("fr-FR").replace(/[\u202F\u00A0]/gu, " ");
 
+/** Cut a long model name to fit its column */
+const shorten = (name: string) => name.length > 34 ? `${name.slice(0, 33)}…` : name;
+
 const formatLatency = (milliseconds: number) => milliseconds < 1000 ? `${String(Math.round(milliseconds))} ms` : `${(milliseconds / 1000).toFixed(1).replace(".", ",")} s`;
 
 type ProviderTotals = {
   provider: string;
+  model: string;
   requests: number;
   failures: number;
   inputTokens: number;
@@ -37,14 +41,16 @@ type ProviderTotals = {
   latencyMs: number;
 };
 
-/** Merge the summary rows (one per provider, SDK and model) into one line per provider */
+/** Merge the summary rows (one per provider, SDK and model) into one line per provider and model */
 const totalsByProvider = (rows: StatsSummaryRow[]) => {
   const totals = new Map<string, ProviderTotals>();
   for (const row of rows) {
-    const current = totals.get(row.provider) ?? { provider: row.provider, requests: 0, failures: 0, inputTokens: 0, outputTokens: 0, latencyMs: 0 };
+    const key = `${row.provider}|${row.model}`;
+    const current = totals.get(key) ?? { provider: row.provider, model: row.model, requests: 0, failures: 0, inputTokens: 0, outputTokens: 0, latencyMs: 0 };
     const requests = current.requests + row.requests;
-    totals.set(row.provider, {
+    totals.set(key, {
       provider: row.provider,
+      model: row.model,
       requests,
       failures: current.failures + row.failures,
       inputTokens: current.inputTokens + row.input_tokens,
@@ -117,17 +123,18 @@ export const renderStatsCharts = (summaryRows: StatsSummaryRow[], dailyRows: Sta
     }
   });
 
-  // Requests per provider, horizontal bars:
+  // Requests per provider and model, horizontal bars:
   const rowHeight = 54;
-  const providersImage = render(112 + Math.max(providers.length, 1) * rowHeight, (ctx) => {
-    drawCard(ctx, MARGIN, MARGIN, WIDTH - MARGIN * 2, 112 + Math.max(providers.length, 1) * rowHeight - MARGIN * 2);
-    drawText(ctx, "Requêtes par fournisseur", MARGIN + 24, MARGIN + 40, { size: 22, bold: true });
+  const providersImage = render(136 + Math.max(providers.length, 1) * rowHeight, (ctx) => {
+    drawCard(ctx, MARGIN, MARGIN, WIDTH - MARGIN * 2, 136 + Math.max(providers.length, 1) * rowHeight - MARGIN * 2);
+    drawText(ctx, "Requêtes par fournisseur et modèle", MARGIN + 24, MARGIN + 40, { size: 22, bold: true });
     const maxRequests = Math.max(...providers.map((item) => item.requests), 1);
-    const barStart = 230;
-    const barMax = 560;
+    const barStart = 330;
+    const barMax = 440;
     for (const [index, item] of providers.entries()) {
       const y = MARGIN + 72 + index * rowHeight;
-      drawText(ctx, item.provider, barStart - 16, y + 24, { size: 17, align: "right" });
+      drawText(ctx, item.provider, MARGIN + 24, y + 17, { size: 17 });
+      drawText(ctx, shorten(item.model), MARGIN + 24, y + 35, { size: 12, color: COLORS.muted });
       const barWidth = (item.requests / maxRequests) * barMax;
       drawBar(ctx, barStart, y + 4, barWidth, 28, providerColor(item.provider));
       drawText(ctx, formatNumber(item.requests), barStart + barWidth + 12, y + 25, { size: 16, bold: true });
@@ -167,11 +174,11 @@ export const renderStatsCharts = (summaryRows: StatsSummaryRow[], dailyRows: Sta
     }
   });
 
-  // Token share per provider, donut with a legend:
+  // Token share per model, donut with a legend:
   const tokensImage = render(Math.max(340, 112 + providers.length * 44), (ctx) => {
     const height = Math.max(340, 112 + providers.length * 44);
     drawCard(ctx, MARGIN, MARGIN, WIDTH - MARGIN * 2, height - MARGIN * 2);
-    drawText(ctx, "Répartition des tokens", MARGIN + 24, MARGIN + 40, { size: 22, bold: true });
+    drawText(ctx, "Répartition des tokens par modèle", MARGIN + 24, MARGIN + 40, { size: 22, bold: true });
     const total = inputTokens + outputTokens;
     const centerX = 250;
     const centerY = (height + 40) / 2;
@@ -199,7 +206,8 @@ export const renderStatsCharts = (summaryRows: StatsSummaryRow[], dailyRows: Sta
       ctx.beginPath();
       ctx.arc(520, y - 6, 8, 0, Math.PI * 2);
       ctx.fill();
-      drawText(ctx, item.provider, 540, y, { size: 17 });
+      drawText(ctx, item.provider, 540, y - 4, { size: 17 });
+      drawText(ctx, shorten(item.model), 540, y + 13, { size: 12, color: COLORS.muted });
       drawText(ctx, formatNumber(tokens), WIDTH - MARGIN - 130, y, { size: 17, bold: true, align: "right" });
       drawText(ctx, `${String(total === 0 ? 0 : Math.round((tokens / total) * 100))} %`, WIDTH - MARGIN - 40, y, { size: 15, color: COLORS.muted, align: "right" });
     }
