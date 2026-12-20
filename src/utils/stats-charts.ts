@@ -115,7 +115,6 @@ export const renderStatsCharts = (summaryRows: StatsSummaryRow[], dailyRows: Sta
       { label: "Requêtes", value: formatNumber(requests), detail: `${formatNumber(failures)} en échec`, color: COLORS.accent },
       { label: "Taux de réussite", value: `${String(successRate)} %`, detail: `${formatNumber(requests - failures)} réussies`, color: COLORS.good },
       { label: "Tokens", value: formatNumber(inputTokens + outputTokens), detail: `${formatNumber(inputTokens)} in · ${formatNumber(outputTokens)} out`, color: COLORS.highlight },
-      { label: "Neurones", value: formatNumber(Math.round(neurons)), detail: `${formatNumber(Math.round(neuronsToday))} auj. · ${formatNumber(Math.round(neuronRequests === 0 ? 0 : neurons / neuronRequests))}/req`, color: "#f0b232" },
       { label: "Latence moyenne", value: formatLatency(latencyMs), detail: "par requête", color: COLORS.bad },
     ];
     const gap = 16;
@@ -152,13 +151,13 @@ export const renderStatsCharts = (summaryRows: StatsSummaryRow[], dailyRows: Sta
   // Requests per day over the last days, vertical bars with the busiest day highlighted:
   const days = Array.from({ length: DAYS_SHOWN }, (_unused, index) => {
     const date = new Date(now - (DAYS_SHOWN - 1 - index) * DAY_MS).toISOString().slice(0, 10);
-    const count = dailyRows.filter((row) => row.period === date).reduce((sum, row) => sum + row.requests, 0);
-    return { date, count, label: `${date.slice(8, 10)}/${date.slice(5, 7)}` };
+    const dayRows = dailyRows.filter((row) => row.period === date);
+    return { date, count: dayRows.reduce((sum, row) => sum + row.requests, 0), neurons: Math.round(dayRows.reduce((sum, row) => sum + row.neurons, 0)), label: `${date.slice(8, 10)}/${date.slice(5, 7)}` };
   });
-  const daysImage = render(360, (ctx) => {
+  const drawDays = (ctx: SKRSContext2D, title: string, counts: number[], barColor: string) => {
     drawCard(ctx, MARGIN, MARGIN, WIDTH - MARGIN * 2, 312);
-    drawText(ctx, `${String(DAYS_SHOWN)} derniers jours`, MARGIN + 24, MARGIN + 40, { size: 22, bold: true });
-    const maxCount = Math.max(...days.map((day) => day.count), 1);
+    drawText(ctx, title, MARGIN + 24, MARGIN + 40, { size: 22, bold: true });
+    const maxCount = Math.max(...counts, 1);
     const top = MARGIN + 96;
     const bottom = MARGIN + 252;
     const left = MARGIN + 24;
@@ -173,12 +172,29 @@ export const renderStatsCharts = (summaryRows: StatsSummaryRow[], dailyRows: Sta
       ctx.stroke();
     }
     for (const [index, day] of days.entries()) {
-      const barHeight = (day.count / maxCount) * (bottom - top);
+      const count = counts[index] ?? 0;
+      const barHeight = (count / maxCount) * (bottom - top);
       const x = left + index * slot + slot * 0.2;
-      if (day.count > 0) drawBar(ctx, x, bottom - barHeight, slot * 0.6, barHeight, day.count === maxCount ? COLORS.highlight : COLORS.accent);
-      if (day.count > 0) drawText(ctx, formatNumber(day.count), x + slot * 0.3, bottom - barHeight - 8, { size: 13, align: "center" });
+      if (count > 0) drawBar(ctx, x, bottom - barHeight, slot * 0.6, barHeight, count === maxCount ? COLORS.highlight : barColor);
+      if (count > 0) drawText(ctx, formatNumber(count), x + slot * 0.3, bottom - barHeight - 8, { size: 13, align: "center" });
       drawText(ctx, day.label, x + slot * 0.3, bottom + 24, { size: 12, color: COLORS.muted, align: "center" });
     }
+  };
+  const daysImage = render(360, (ctx) => {
+    drawDays(ctx, `${String(DAYS_SHOWN)} derniers jours`, days.map((day) => day.count), COLORS.accent);
+  });
+
+  // Neurons per day (Cloudflare only), with an info bubble on the right; skipped when no neuron was ever recorded:
+  const neuronsImage = render(360, (ctx) => {
+    drawDays(ctx, `Neurones Cloudflare : ${String(DAYS_SHOWN)} derniers jours`, days.map((day) => day.neurons), COLORS.good);
+    const bubbleWidth = 250;
+    const bubbleX = WIDTH - MARGIN - 24 - bubbleWidth;
+    ctx.fillStyle = COLORS.background;
+    ctx.beginPath();
+    ctx.roundRect(bubbleX, MARGIN + 18, bubbleWidth, 56, 12);
+    ctx.fill();
+    drawText(ctx, `${formatNumber(Math.round(neurons))} au total`, bubbleX + 16, MARGIN + 42, { size: 15, bold: true });
+    drawText(ctx, `${formatNumber(Math.round(neuronsToday))} auj. · ${formatNumber(Math.round(neuronRequests === 0 ? 0 : neurons / neuronRequests))}/requête`, bubbleX + 16, MARGIN + 62, { size: 13, color: COLORS.muted });
   });
 
   // Token share per model, donut with a legend:
@@ -221,7 +237,7 @@ export const renderStatsCharts = (summaryRows: StatsSummaryRow[], dailyRows: Sta
   });
 
   // Stack the sections into a single image:
-  const sections = [overview, providersImage, daysImage, tokensImage];
+  const sections = neurons > 0 ? [overview, providersImage, daysImage, neuronsImage, tokensImage] : [overview, providersImage, daysImage, tokensImage];
   const dashboard = createCanvas(WIDTH, sections.reduce((sum, section) => sum + section.height, 0));
   const dashboardContext = dashboard.getContext("2d");
   let top = 0;
