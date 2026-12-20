@@ -63,31 +63,33 @@ const STICKER_IDS: Record<string, string> = {
   glitch_vomi: "1584195777859690616",
 };
 
+// Build a word matcher that works with accents (\b does not): a trailing * accepts any ending of the word:
+const words = (list: string[]) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map((word) => word.endsWith("*") ? `${word.slice(0, -1).replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&")}\\p{L}*` : word.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&")).join("|")})(?![\\p{L}\\p{N}])`, "iu");
+
 // Words that also trigger a sticker, in the reply or in the message it answers:
 const STICKER_KEYWORDS: Record<string, RegExp> = {
-  meme_six_seven: /\b(?:6[\s-]?7|67|six[\s-]?seven|6h07)\b/iu,
-  glitch_couronne: /\b(?:goat|roi|reine|boss|champion|champions|vainqueur|gagné|gagne|numéro un|numero un|meilleur|meilleure|king|gg)\b/iu,
-  meme_ratio: /\bratio\b/iu,
-  glitch_clown: /\b(?:clown|bouffon|cirque|honk|ridicule)\b/iu,
-  glitch_doigt: /\b(?:fdp|ntm|fuck|doigt d'honneur|connard|enculé)\b/iu,
-  glitch_explosion: /\b(?:explos\w*|bombe|boom|mind ?blown|exploser)\b/iu,
-  glitch_fesses: /\b(?:fesses?|boules?|derrière|postérieur)\b/iu,
-  glitch_joint: /\b(?:joint|beuh|weed|fumer|fumée|420)\b/iu,
-  glitch_poubelle: /\b(?:poubelle|trash|déchets?|ordures?)\b/iu,
-  glitch_prison: /\b(?:prison|taule|police|flics?|menottes?|condamné)\b/iu,
-  glitch_rip: /\b(?:rip|mort|morte|décédé|enterrement|tombe|cimetière)\b/iu,
-  glitch_vomi: /\b(?:vomi\w*|dégueu\w*|degueu\w*|beurk|écœur\w*|gerber?)\b/iu,
+  meme_six_seven: words(["67", "6-7", "6 7", "six seven", "six-seven", "six sept", "6h07", "6h67", "67h", "soixante-sept", "soixante sept", "sixseven", "6/7", "67%", "67k", "sixty seven"]),
+  glitch_couronne: words(["goat*", "roi", "rois", "reine", "boss", "champion*", "vainqueur*", "gagn*", "victoire", "numéro un", "numero un", "meilleur*", "king", "queen", "gg", "légende", "legende", "légendaire", "imbattable", "invincible", "top", "premier", "première", "chef", "patron*", "maître", "empereur", "couronne*", "trône", "mvp", "le plus fort", "le plus beau", "génie", "génial", "parfait", "excellent", "bravo", "félicitations", "respect", "chad", "sigma", "alpha", "dieu", "divin"]),
+  meme_ratio: words(["ratio", "skill issue", "cope", "seethe", "dommage", "pleure*", "perdu", "humilié", "détruit", "défonc*", "clash*", "owned", "rekt", "nul", "nulle", "nuls", "mauvais", "tort", "n'importe quoi", "cringe", "faux", "personne t'a demandé", "on s'en fout", "osef", "tg", "ferme la", "bouffé", "maladroit", "aucun intérêt", "hors sujet", "inutile", "tu as raison", "t'as raison", "t'as tort", "faux", "mdr nul", "pas d'accord", "désaccord", "avis", "opinion", "argument", "débat"]),
+  glitch_clown: words(["clown*", "bouffon*", "cirque", "honk", "ridicul*", "blague*", "rigol*", "débile*", "idiot*", "con", "conne", "cons", "abruti*", "crétin*", "stupide*", "bête", "bêtise*", "imbécile*", "ahuri*", "nigaud*", "andouille*", "guignol*", "mdr", "ptdr", "lol", "lmao", "lmfao", "xd", "mdrr*", "hahaha*", "huhu", "troll*", "plaisanter", "plaisanterie", "farce", "gag", "drôle", "marrant", "fou rire", "humour", "meme", "mème", "blagueur", "comique"]),
+  glitch_doigt: words(["fdp", "ntm", "fuck*", "doigt d'honneur", "doigt", "connard*", "connasse*", "enculé*", "enculer", "salaud*", "salope*", "pute*", "putain", "merde", "chier", "chie", "gueule", "ta gueule", "ferme ta gueule", "va te faire", "tg", "dégage*", "casse-toi", "casse toi", "ferme-la", "nique*", "niquer", "bâtard*", "batard*", "emmerd*", "crève", "crever", "ordure*", "fils de", "ta mère", "ta race", "pd", "tapette", "gros con", "sale con", "bordel", "foutre", "foutu", "j'en ai rien à foutre", "rien à foutre", "j'en ai marre", "marre", "stop", "arrête", "tais-toi", "tais toi", "silence"]),
+  glitch_explosion: words(["explos*", "bombe*", "boom", "mindblown", "mind blown", "bam", "bang", "choc", "choqué*", "choquant*", "wow", "wtf", "omg", "incroyable*", "dingue*", "folie", "fou", "dinguerie*", "de ouf", "ouf", "hallucin*", "impossible", "nucléaire", "atomique", "détonant", "tête", "cerveau", "cervelle", "mindfuck", "sérieux", "sans déconner", "sans dec", "non mais", "attends quoi", "c'est pas possible", "ça craint", "catastrophe", "chaos", "bordel", "énorme", "gigantesque", "colossal", "monstrueux", "dingo", "malade", "fou furieux", "surprise", "surpris", "révélation", "plot twist", "twist"]),
+  glitch_fesses: words(["fess*", "boule", "boules", "derrière", "postérieur", "cul", "culs", "fessier*", "popotin*", "booty", "ass", "butt", "miches", "croupe", "mon cul", "sexy", "sexe", "chaud", "hot", "bonne", "bombasse", "nude*", "nu", "nue", "nus", "slip", "caleçon", "string", "short", "pantalon", "jean", "maillot", "plage", "gros", "grosse", "gras", "rond", "ronde", "rebondi", "pet", "prout", "flatulence", "twerk*", "sport", "squat*", "muscu", "salle", "gym", "danser", "danse"]),
+  glitch_joint: words(["joint*", "beuh", "weed", "fum*", "420", "4:20", "chill*", "zen", "détente", "relax*", "cannabis", "shit", "herbe", "ganja", "bédo", "bedo", "pétard", "tarpé", "clope*", "cigarette*", "vape*", "vapot*", "plan*", "défoncé*", "stone*", "sieste*", "tranquille*", "calme*", "pépère*", "pause", "vacances", "week-end", "weekend", "dimanche", "soirée", "fête", "teuf", "apéro", "bière", "alcool", "bourré*", "saoul*", "ivre", "dormir", "dodo", "paresse", "flemme", "cool", "peace", "paix", "pote*", "frère", "bro"]),
+  glitch_poubelle: words(["poubelle*", "trash", "déchet*", "ordure*", "détritus", "sale", "sales", "crade*", "à jeter", "jeter", "jeté*", "benne", "décharge", "caca", "pourri*", "nul", "nulle", "nuls", "médiocre*", "pitoyable*", "minable*", "naze*", "moche*", "laid*", "horrible*", "affreux", "affreuse", "horreur", "torché*", "daube*", "bouse*", "merde", "poubelles", "recyclage", "recycler", "gâché*", "gaspillage", "raté*", "échec", "flop", "fail", "foirer", "foiré*", "bug*", "cassé*", "inutile*", "useless", "poussière", "vieux", "vieille", "périmé*", "moisi*", "puant*", "pue", "odeur"]),
+  glitch_prison: words(["prison*", "taule", "police", "policier*", "flic*", "menotte*", "condamn*", "juge*", "tribunal", "procès", "avocat*", "amende*", "arrêté", "arrêter", "arrestation*", "gendarme*", "garde à vue", "coupable*", "innocent*", "crime*", "criminel*", "voleur*", "volé*", "voler", "vol", "délit*", "loi", "lois", "illégal*", "interdit*", "enfermé*", "enfermer", "cage", "barreaux", "perpétuité", "bagne", "sanction*", "bannir", "ban", "banni*", "kick", "mute", "muté*", "expulsé*", "règle", "règles", "modo", "modération", "admin", "signaler", "signalement", "report", "dénoncer", "police nationale", "justice", "tribunal", "SNCF"]),
+  glitch_rip: words(["rip", "mort", "morte", "morts", "mourir", "meurs", "meurt", "mourra", "décédé*", "décès", "enterr*", "tombe", "tombes", "tombeau", "cimetière*", "cercueil*", "funérailles", "repose", "fini", "finie", "finis", "foutu*", "cuit", "cuite", "cramé*", "dead", "ded", "fantôme*", "zombie*", "squelette*", "crevé*", "game over", "adieu", "au revoir", "bye", "ciao", "à plus", "a plus", "à demain", "bonne nuit", "tchao", "j'abandonne", "abandon*", "plus rien", "terminé*", "c'est fini", "dernier", "dernière", "fin", "la fin", "disparu*", "disparaît", "perdu*", "plus jamais", "jamais plus", "hier", "avant", "souvenir*", "nostalgie", "regret*"]),
+  glitch_vomi: words(["vomi*", "vomir", "dégueu*", "degueu*", "beurk", "berk", "écœur*", "ecoeur*", "écoeur*", "gerber", "gerbe*", "nauséeux", "nausée*", "malade*", "mal au cœur", "mal au coeur", "indigeste", "immonde*", "répugnant*", "infect*", "pourri*", "caca", "pipi", "pet", "prout", "diarrhée", "bave*", "glaire*", "toxique*", "poison*", "intoxiqué*", "mal au ventre", "ventre", "estomac", "bouffe", "manger", "mangé*", "repas", "kebab*", "mcdo", "dégoût*", "dégoût", "dégoûtant*", "dégoutant*", "gras", "graisse", "sauce", "fromage", "lait", "oeuf", "œuf", "cantine", "restaurant", "burger", "pizza", "tacos", "nourriture", "cuisine", "recette", "faim", "boire", "soif", "gueule de bois", "lendemain"]),
 };
 
-// Discord accepts at most 3 stickers per message:
-const MAX_STICKERS = 3;
-
-/** Stickers to attach to a reply: first those the model asked for (its emoji or sticker name), then those tied to keywords of the reply or of the message it answers */
+/** The single sticker of a reply: one the model asked for (its emoji or sticker name), else one tied to keywords of the reply or of the message it answers, chosen at random among the matches */
 export const findStickerIds = (content: string, plainText = "", modelText = ""): string[] => {
   const names = Object.keys(STICKER_IDS);
   const asked = names.filter((name) => content.includes(EMOJI_TAGS.get(name) ?? name) || modelText.includes(name));
-  const matched = names.filter((name) => !asked.includes(name) && STICKER_KEYWORDS[name]?.test(plainText) === true);
-  return [...asked, ...matched].slice(0, MAX_STICKERS).flatMap((name) => STICKER_IDS[name] ?? []);
+  const matched = names.filter((name) => STICKER_KEYWORDS[name]?.test(plainText) === true);
+  const candidates = asked.length > 0 ? asked : matched;
+  const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+  return chosen === undefined ? [] : [STICKER_IDS[chosen] ?? ""];
 };
 
 /** One sticker taken at random, to give about half of the replies a sticker even when nothing triggers one */
