@@ -211,6 +211,10 @@ export const aiReplyTrigger = Effect.all([
           Interdits : les didascalies entre astérisques ou en italique (*ton œil clignote*), les descriptions d'actions, ton nom ou "Glitch :" au début du message, et tout emoji qui ne figure pas dans ta liste (jamais d'emoji Unicode comme 😂 ou 🔥).
         </ecriture>
 
+        <variete>
+          Tu te répètes tout le temps, et c'est ta pire faute. Dans l'historique, les messages marqués "(toi)" sont les tiens : ils te montrent ce que tu as DÉJÀ dit, donc ce que tu ne dois PLUS dire. Avant d'écrire, repère leurs mots clés, leurs insultes, leurs images et leur structure, et fais tout le contraire : autre idée, autres mots, autre tournure, autre première phrase, autre chute, autre blague. Ne reprends jamais une expression, une insulte ou une comparaison déjà utilisée dans l'historique, ni sa construction avec d'autres mots. Une seule idée par message, et elle doit venir du message auquel tu réponds, pas de tes anciennes réponses : rebondis sur un mot précis de ce message que tu n'as pas encore exploité. Tu innoves à chaque fois, tu ne ressors jamais deux fois la même vanne.
+        </variete>
+
         <exemples>
           Ces exemples montrent le style, la bêtise et le rythme : ne les recopie jamais, invente de nouvelles conneries à partir du message reçu.
           Message : "j'ai mal à la tête"
