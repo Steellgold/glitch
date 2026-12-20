@@ -62,6 +62,6 @@ const STICKER_KEYWORDS: Record<string, RegExp> = {
 };
 
 /** Stickers to attach to a reply: those tied to its emojis, or to keywords of the reply or of the message it answers */
-export const findStickerIds = (content: string, plainText: string): string[] => Object.entries(STICKER_IDS)
+export const findStickerIds = (content: string, plainText = ""): string[] => Object.entries(STICKER_IDS)
   .filter(([name]) => content.includes(EMOJI_TAGS.get(name) ?? name) || STICKER_KEYWORDS[name]?.test(plainText) === true)
   .map(([, id]) => id);
