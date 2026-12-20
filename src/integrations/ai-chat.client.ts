@@ -111,7 +111,7 @@ export class AiChat extends Context.Service<AiChat, {
   /** True when at least one provider can currently be tried */
   readonly isAvailable: Effect.Effect<boolean>;
   /** Generate a reply with the first provider that works, and name the provider that answered */
-  readonly generate: (input: ChatInput) => Effect.Effect<{ text: string; provider: string; model: string; usage: string }, AiChatError>;
+  readonly generate: (input: ChatInput) => Effect.Effect<{ text: string; provider: string; model: string; usage: string; inputTokens: number; outputTokens: number }, AiChatError>;
 }>()("discord-agent/integrations/AiChat") {
   public static readonly layer = Layer.effect(AiChat, Effect.gen(function* () {
     const openRouterModel = yield* AiModel;
@@ -238,7 +238,7 @@ export class AiChat extends Context.Service<AiChat, {
 
         yield* saveStats(provider, now, { success: true, inputTokens: output.inputTokens ?? null, outputTokens: output.outputTokens ?? null, error: null });
         // A reply cut by the token limit is trimmed back to its last complete sentence:
-        return { text: output.truncated ? trimToLastSentence(output.text) : output.text, provider: provider.name, model: provider.model, usage: output.usage };
+        return { text: output.truncated ? trimToLastSentence(output.text) : output.text, provider: provider.name, model: provider.model, usage: output.usage, inputTokens: output.inputTokens ?? 0, outputTokens: output.outputTokens ?? 0 };
       }
 
       return yield* new AiChatError({ message: "No AI provider is available", cause: new Error("all providers failed or unavailable"), retryAfterMs: FAILURE_COOLDOWN_MS });

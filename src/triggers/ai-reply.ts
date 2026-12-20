@@ -28,6 +28,9 @@ const BLOOP_REPLY_WINDOW_MS = 5 * 60 * 1000;
 const BLOOP_MAX_CONTENT_LENGTH = 300;
 const bloopReplyTimes: number[] = [];
 
+// Running totals since the bot started, logged after every reply (in memory only, nothing is saved):
+const sessionTotals = { replies: 0, attempts: 0, inputTokens: 0, outputTokens: 0, latencyMs: 0 };
+
 // Glitch hates this user (cum slayer) and insults him whenever he writes or is mentioned:
 const HATED_USER_ID = "1574150367325855856";
 
@@ -98,10 +101,8 @@ export const aiReplyTrigger = Effect.all([
 
       if (!(yield* (yield* AiChat).isAvailable)) {
         if (isBloop) return;
-        const reply = yield* tryDiscord(() => message.reply({ content: NO_QUOTA_REPLY, allowedMentions: { parse: [] } }));
-        yield* Effect.logInfo("Context: no AI (every provider is exhausted or unavailable)");
-        yield* Effect.logInfo(`Reply: ${JSON.stringify(reply.content)}`);
-        yield* Effect.logInfo(`Reply finished in ${String((yield* Clock.currentTimeMillis) - startedAt)}ms`);
+        yield* tryDiscord(() => message.reply({ content: NO_QUOTA_REPLY, allowedMentions: { parse: [] } }));
+        yield* Effect.logInfo(`Quota reply sent to @${message.author.username} | every provider is exhausted or unavailable | ${String((yield* Clock.currentTimeMillis) - startedAt)}ms`);
         return;
       }
 
@@ -208,9 +209,16 @@ export const aiReplyTrigger = Effect.all([
       // Rewrite emoji names to Discord syntax, keep the first of adjacent emojis, drop unknown emoji names and native emojis and the leading bot name, and keep everything on one line:
       let result = yield* (yield* AiChat).generate({ instructions, conversation });
       let cleanedText = "";
+      let inputTokens = result.inputTokens;
+      let outputTokens = result.outputTokens;
+      let attemptsUsed = 1;
       for (let attempt = 1; attempt <= MAX_GENERATION_ATTEMPTS; attempt += 1) {
-        if (attempt > 1) result = yield* (yield* AiChat).generate({ instructions, conversation });
-        yield* Effect.logInfo(`Context: ${result.provider} | ${result.usage}`);
+        if (attempt > 1) {
+          result = yield* (yield* AiChat).generate({ instructions, conversation });
+          inputTokens += result.inputTokens;
+          outputTokens += result.outputTokens;
+          attemptsUsed = attempt;
+        }
         cleanedText = collapseLoops(result.text)
           .replace(/(?:<a?:|:)?((?:glitch|meme)_[a-z_]+)(?::\d+>|:)?/gu, (_match, name: string) => findEmojiTag(name))
           .replace(/:?(?:glitch|meme)_(?![a-z])/gu, "")
@@ -236,8 +244,19 @@ export const aiReplyTrigger = Effect.all([
       const sentReply = yield* tryDiscord(() => message.reply({ content, stickers, allowedMentions: { parse: [] } }));
       rememberReplyModel(sentReply.id, `${result.model} (${result.provider}) | ${result.usage}`);
       if (isBloop) bloopReplyTimes.push(yield* Clock.currentTimeMillis);
-      yield* Effect.logInfo(`Reply: ${JSON.stringify(content)}`);
-      yield* Effect.logInfo(`Reply finished in ${String((yield* Clock.currentTimeMillis) - startedAt)}ms`);
+
+      // Log the statistics of this reply and the running totals, without the message text:
+      const latencyMs = (yield* Clock.currentTimeMillis) - startedAt;
+      sessionTotals.replies += 1;
+      sessionTotals.attempts += attemptsUsed;
+      sessionTotals.inputTokens += inputTokens;
+      sessionTotals.outputTokens += outputTokens;
+      sessionTotals.latencyMs += latencyMs;
+      yield* Effect.logInfo([
+        `Reply stats | to @${message.author.username} | ${result.model} (${result.provider}) | tokens in ${String(inputTokens)} out ${String(outputTokens)} total ${String(inputTokens + outputTokens)}`,
+        `attempts ${String(attemptsUsed)} | ${String(latencyMs)}ms | ${String(stickers.length)} sticker | ${String(cleanedText.length)} chars`,
+      ].join(" | "));
+      yield* Effect.logInfo(`Session totals | ${String(sessionTotals.replies)} replies | tokens in ${String(sessionTotals.inputTokens)} out ${String(sessionTotals.outputTokens)} total ${String(sessionTotals.inputTokens + sessionTotals.outputTokens)} | avg ${String(Math.round(sessionTotals.inputTokens / sessionTotals.replies))} in + ${String(Math.round(sessionTotals.outputTokens / sessionTotals.replies))} out per reply | avg ${String(Math.round(sessionTotals.latencyMs / sessionTotals.replies))}ms | ${String(sessionTotals.attempts - sessionTotals.replies)} retries`);
     }).pipe(Effect.scoped),
     onError: (error) => Effect.logError("Discord reply failed", error),
   }),
