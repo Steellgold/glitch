@@ -92,12 +92,16 @@ const STICKER_KEYWORDS: Record<string, RegExp> = {
   glitch_vomi: words(["vomi*", "vomir", "dégueu*", "degueu*", "beurk", "berk", "écœur*", "ecoeur*", "écoeur*", "gerber", "gerbe*", "nauséeux", "nausée*", "malade*", "mal au cœur", "mal au coeur", "indigeste", "immonde*", "répugnant*", "infect*", "pourri*", "caca", "pipi", "pet", "prout", "diarrhée", "bave*", "glaire*", "toxique*", "poison*", "intoxiqué*", "mal au ventre", "ventre", "estomac", "bouffe", "manger", "mangé*", "repas", "kebab*", "mcdo", "dégoût*", "dégoût", "dégoûtant*", "dégoutant*", "gras", "graisse", "sauce", "fromage", "lait", "oeuf", "œuf", "cantine", "restaurant", "burger", "pizza", "tacos", "nourriture", "cuisine", "recette", "faim", "boire", "soif", "gueule de bois", "lendemain"]),
 };
 
-/** The single sticker of a reply: one the model asked for (its emoji or sticker name), else one tied to keywords of the reply or of the message it answers, chosen at random among the matches */
-export const findStickerIds = (content: string, plainText = "", modelText = ""): string[] => {
+// Insults aimed at the bot: the message that contains one gets the reverse sticker (the insult is thrown back at its author):
+const INSULTS = words(["merde", "nul", "nulle", "nuls", "con", "conne", "cons", "débile*", "idiot*", "bouffon*", "naze*", "minable*", "pitoyable*", "cringe", "ordure*", "déchet*", "poubelle*", "moche*", "inutile*", "useless", "stupide*", "bête", "crétin*", "abruti*", "imbécile*", "connard*", "connasse*", "salope*", "pute*", "enculé*", "fdp", "ntm", "tg", "ta gueule", "ferme la", "ferme-la", "ferme ta gueule", "dégage*", "casse-toi", "casse toi", "gueule", "ridicule*", "honte", "lamentable*", "raté*", "ratée", "loser", "looser", "mauvais", "mauvaise", "pourri*", "daube", "bug*", "buggé*", "cassé*", "cassée", "nulos", "tarlouze", "tocard*", "boloss", "bolosse", "clown*", "troll*", "sac à merde", "sale bot", "bot de merde", "bot nul", "tu sers à rien", "sers à rien", "t'es rien", "t'as rien", "personne t'aime", "ferme", "crève", "hais", "déteste*", "dégoûte*", "dégueulasse*"]);
+
+/** The single sticker of a reply: one the model asked for (its emoji or sticker name), else reverse when the incoming message insults the bot, else one tied to keywords of the reply or of the message it answers, chosen at random among the matches */
+export const findStickerIds = (content: string, plainText = "", modelText = "", incomingText = ""): string[] => {
   const names = Object.keys(STICKER_IDS);
   const asked = names.filter((name) => content.includes(EMOJI_TAGS.get(name) ?? name) || modelText.includes(name));
+  const insulted = INSULTS.test(incomingText);
   const matched = names.filter((name) => STICKER_KEYWORDS[name]?.test(plainText) === true);
-  const candidates = asked.length > 0 ? asked : matched;
+  const candidates = asked.length > 0 ? asked : insulted ? ["glitch_reverse"] : matched;
   const chosen = candidates[Math.floor(Math.random() * candidates.length)];
   return chosen === undefined ? [] : [STICKER_IDS[chosen] ?? ""];
 };
