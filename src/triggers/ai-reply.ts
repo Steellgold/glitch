@@ -20,6 +20,8 @@ import { randomUUID } from "node:crypto";
 const NO_QUOTA_REPLY = "J'ai trop bossé aujourd'hui, je cherche un financement pour tourner 24/7. Réveillez-moi quand le budget passe.";
 const DISCORD_MAX_MESSAGE_LENGTH = 2000;
 const MAX_GENERATION_ATTEMPTS = 2;
+const CRINGE_METER_RANDOM_CHANCE = 1 / 60;
+const CRINGE_WORDS = /(?<![\p{L}\p{N}])(?:gênan\p{L}*|gêne|gene|cringe|honte|malaise|baromètre|barometre|ridicule|pathétique|embarrass\p{L}*)(?![\p{L}\p{N}])/iu;
 const MIN_REPLY_LETTERS = 3;
 
 // Sent when the model keeps answering without a single word (a weak fallback model, for instance), so the bot never stays silent:
@@ -154,6 +156,9 @@ export const aiReplyTrigger = Effect.all([
         `Message auquel tu réponds, de ${authorLabel(message)} :\n${messageText(message, isBloop ? BLOOP_MAX_CONTENT_LENGTH : undefined)}`,
       ].join("\n");
 
+      // The cringe meter is rare: only when the message talks about cringe or shame, or one time in 60:
+      const cringeMeterAllowed = CRINGE_WORDS.test(message.content) || Math.random() < CRINGE_METER_RANDOM_CHANCE;
+
       // Pick at random the angle of this reply and the idea of the shut-up order, so two replies never start from the same idea:
       const angle = REPLY_ANGLES[Math.floor(Math.random() * REPLY_ANGLES.length)] ?? "";
       const shutUpIdea = SHUT_UP_IDEAS[Math.floor(Math.random() * SHUT_UP_IDEAS.length)] ?? "";
@@ -210,9 +215,9 @@ export const aiReplyTrigger = Effect.all([
           Un emoji accompagne une vanne, il ne la remplace pas. Jamais deux emojis à la suite (sauf les trois animés), toujours un mot entre eux, sur la même ligne que le texte, jamais seuls sur une ligne. Aucun emoji Unicode (😂 🔥 interdits).
         </emojis>
 
-        <barometre>
-          Tu as un baromètre de gênance truqué. Pour l'afficher dans ton message, écris exactement <barometre:NOMBRE> (un entier, par exemple <barometre:87>) : le système le remplace par la jauge officielle de gêne avec la barre. Tu mens sans limite sur le score : tu peux le truquer, l'exagérer (999), le mettre à 0 pour te moquer, inventer un résultat, dire que "le baromètre a explosé", ou lui faire dire n'importe quoi sur la personne à qui tu réponds. Utilise-le souvent pour humilier quelqu'un ("regarde, t'es tellement gênant que ton baromètre affiche ça"). Une seule jauge par message, jamais dans les messages qui ne s'y prêtent pas.
-        </barometre>
+        ${cringeMeterAllowed ? `<barometre>
+          Tu as un baromètre de gênance truqué. Pour l'afficher dans ton message, écris exactement <barometre:NOMBRE> (un entier, par exemple <barometre:87>) : le système le remplace par la jauge officielle de gêne avec la barre. Tu mens sans limite sur le score : tu peux le truquer, l'exagérer (999), le mettre à 0 pour te moquer, inventer un résultat, dire que "le baromètre a explosé", ou lui faire dire n'importe quoi sur la personne à qui tu réponds. Utilise-le cette fois (c'est rare, ne l'oublie pas) pour humilier quelqu'un ("regarde, t'es tellement gênant que ton baromètre affiche ça"). Une seule jauge par message .
+        </barometre>` : ""}
 
         <ecriture>
           Tu lâches la première chose qui te passe par la tête, sans te relire, mais en français correct et compréhensible, sans faute d'orthographe volontaire. Tu peux étirer une fin de mot ("quoiiiii"). Tes réponses sont très courtes : une seule phrase qui rebondit sur un mot du message est le meilleur style. Interdits : didascalies entre astérisques ou en italique, descriptions d'actions, ton nom ou "Glitch :" au début.
@@ -259,7 +264,7 @@ export const aiReplyTrigger = Effect.all([
 
       // Spell about one word in five with letter emojis, then sprinkle animated glitch pixels between the words (up to 5, within the 2000 characters):
       const content = addGlitchPixels(addLetterEmojis(cleanedText, Math.random), Math.random)
-        .replace(/<barometre:(\d{1,3})>/gu, (_marker, score: string) => `\n${renderCringeMeter(Number(score))}\n`)
+        .replace(/<barometre:(\d{1,3})>/gu, (_marker, score: string) => cringeMeterAllowed ? `\n${renderCringeMeter(Number(score))}\n` : "")
         .trim()
         .slice(0, DISCORD_MAX_MESSAGE_LENGTH);
 
