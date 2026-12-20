@@ -8,7 +8,7 @@ import { Effect } from "effect";
 
 const AGENTS_CATEGORY_ID = "1574094410830844105";
 const SHUT_UP_WORDS = ["TG", "STFU", "GTFO", "BYE", "NUL", "SHUT"];
-const MIN_REACTIONS = 3;
+const MIN_REACTIONS = 1;
 const MAX_REACTIONS = 5;
 
 export const randomReactionsTrigger = Effect.all([
@@ -35,7 +35,7 @@ export const randomReactionsTrigger = Effect.all([
         return;
       }
 
-      // Pick 3 to 5 distinct random emojis:
+      // Pick 1 to 5 distinct random emojis:
       const reactionCount = MIN_REACTIONS + Math.floor(Math.random() * (MAX_REACTIONS - MIN_REACTIONS + 1));
       const emojis = [...EMOJI_TAGS.values()].sort(() => Math.random() - 0.5).slice(0, reactionCount);
 
