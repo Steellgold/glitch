@@ -20,8 +20,8 @@ import { randomUUID } from "node:crypto";
 const NO_QUOTA_REPLY = "J'ai trop bossé aujourd'hui, je cherche un financement pour tourner 24/7. Réveillez-moi quand le budget passe.";
 const DISCORD_MAX_MESSAGE_LENGTH = 2000;
 const MAX_GENERATION_ATTEMPTS = 2;
-const CRINGE_METER_RANDOM_CHANCE = 1 / 60;
-const CRINGE_WORDS = /(?<![\p{L}\p{N}])(?:gênan\p{L}*|gêne|gene|cringe|honte|malaise|baromètre|barometre|ridicule|pathétique|embarrass\p{L}*)(?![\p{L}\p{N}])/iu;
+const CRINGE_METER_RANDOM_CHANCE = 0.15;
+const CRINGE_TRIGGER_WORDS = /(?<![\p{L}\p{N}])(?:ok|oui|non|bah|ben|euh|bof|ah|oh|si|et|ou|du|un|le|la|les|je|tu|il|on|ça|ca|jsp|ptdr|mdr|lol|frr|wsh|ouais|genre|trop|bref|voilà|voila|alors|donc|enfin|quoi|ouf|pk|pq)(?![\p{L}\p{N}])/iu;
 const MIN_REPLY_LETTERS = 3;
 
 // Sent when the model keeps answering without a single word (a weak fallback model, for instance), so the bot never stays silent:
@@ -156,8 +156,8 @@ export const aiReplyTrigger = Effect.all([
         `Message auquel tu réponds, de ${authorLabel(message)} :\n${messageText(message, isBloop ? BLOOP_MAX_CONTENT_LENGTH : undefined)}`,
       ].join("\n");
 
-      // The cringe meter is rare: only when the message talks about cringe or shame, or one time in 60:
-      const cringeMeterAllowed = CRINGE_WORDS.test(message.content) || Math.random() < CRINGE_METER_RANDOM_CHANCE;
+      // The cringe meter is rare and random: only when the message holds a small common word, and then about 15% of the time:
+      const cringeMeterAllowed = CRINGE_TRIGGER_WORDS.test(message.content) && Math.random() < CRINGE_METER_RANDOM_CHANCE;
 
       // Pick at random the angle of this reply and the idea of the shut-up order, so two replies never start from the same idea:
       const angle = REPLY_ANGLES[Math.floor(Math.random() * REPLY_ANGLES.length)] ?? "";
