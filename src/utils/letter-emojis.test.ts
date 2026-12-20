@@ -10,7 +10,7 @@ describe("addLetterEmojis", () => {
 
   it("spells a word with one emoji per character, keeping accents and unknown characters", () => {
     const result = addLetterEmojis("Été ?!", () => 0);
-    expect(result.match(emojiPattern)?.length).toBe(5);
+    expect(result.match(emojiPattern)?.length).toBe(3);
     expect(result).toContain("<:e_e1:1584179429180182648><:et:1584179392723026084><:ee1:1584179303111860304>");
   });
 

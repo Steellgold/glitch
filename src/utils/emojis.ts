@@ -30,7 +30,7 @@ const EMOJI_IDS: Record<string, string> = {
 };
 
 // Every emoji by name, in Discord syntax:
-const EMOJI_TAGS = new Map<string, string>([
+export const EMOJI_TAGS = new Map<string, string>([
   ...Object.entries(EMOJI_IDS).map(([name, id]) => [name, `<:${name}:${id}>`] as const),
   ...Object.entries(GLITCH_PIXEL_IDS).map(([name, id]) => [name, `<a:${name}:${id}>`] as const),
 ]);

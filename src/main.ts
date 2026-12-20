@@ -12,6 +12,7 @@ import { cringeMeterCommandTrigger } from "#/triggers/cringe-meter-command";
 import { discordPresenceTrigger } from "#/triggers/discord-presence";
 import { excludeChannelCommandTrigger } from "#/triggers/exclude-channel-command";
 import { openRouterQuotaTrigger } from "#/triggers/openrouter-quota";
+import { randomReactionsTrigger } from "#/triggers/random-reactions";
 import { statsCommandTrigger } from "#/triggers/stats-command";
 import { env } from "#/utils/env";
 import { loggerLayer } from "#/utils/logger";
@@ -28,6 +29,7 @@ const main = Effect.gen(function* () {
   // Register every trigger before connecting, so no startup event is missed:
   yield* discordPresenceTrigger;
   yield* aiReplyTrigger;
+  yield* randomReactionsTrigger;
   yield* openRouterQuotaTrigger;
   yield* statsCommandTrigger;
   yield* excludeChannelCommandTrigger;

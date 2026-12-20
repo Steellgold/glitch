@@ -1,0 +1,49 @@
+import { tryDiscord } from "#/integrations/discord.client";
+import { ExcludedChannels } from "#/integrations/excluded-channels.client";
+import { SHUT_UP_BOT_ID } from "#/triggers/ai-reply";
+import { EMOJI_TAGS } from "#/utils/emojis";
+import { spellWordAsEmojis } from "#/utils/letter-emojis";
+import { trigger } from "#/utils/trigger";
+import { Effect } from "effect";
+
+const AGENTS_CATEGORY_ID = "1574094410830844105";
+const SHUT_UP_WORDS = ["TG", "STFU", "GTFO", "BYE", "NUL", "SHUT"];
+const MIN_REACTIONS = 3;
+const MAX_REACTIONS = 5;
+
+export const randomReactionsTrigger = Effect.all([
+  trigger.discordEvent({
+    eventName: "messageCreate",
+    handler: (message) => Effect.gen(function* () {
+      // React only to human messages (and archive9's) inside the AGENTS category:
+      const isShutUpBot = message.author.id === SHUT_UP_BOT_ID;
+      if (!message.inGuild() || (message.author.bot && !isShutUpBot)) return;
+      const categoryId = message.channel.isThread() ? message.channel.parent?.parentId : message.channel.parentId;
+      if (categoryId !== AGENTS_CATEGORY_ID) return;
+
+      // Stay silent in excluded channels (and in the threads of an excluded channel):
+      const excludedChannels = yield* ExcludedChannels;
+      if (yield* excludedChannels.has(message.channelId)) return;
+      if (message.channel.isThread() && message.channel.parentId !== null && (yield* excludedChannels.has(message.channel.parentId))) return;
+
+      // Tell archive9 to shut up by spelling a short word with letter emojis (each word has distinct letters, a reaction can only be added once):
+      if (isShutUpBot) {
+        const word = SHUT_UP_WORDS[Math.floor(Math.random() * SHUT_UP_WORDS.length)] ?? "TG";
+        for (const emoji of spellWordAsEmojis(word)) {
+          yield* tryDiscord(() => message.react(emoji));
+        }
+        return;
+      }
+
+      // Pick 3 to 5 distinct random emojis:
+      const reactionCount = MIN_REACTIONS + Math.floor(Math.random() * (MAX_REACTIONS - MIN_REACTIONS + 1));
+      const emojis = [...EMOJI_TAGS.values()].sort(() => Math.random() - 0.5).slice(0, reactionCount);
+
+      // React one after the other, and stop at the first rejection (missing permission, deleted message):
+      for (const emoji of emojis) {
+        yield* tryDiscord(() => message.react(emoji));
+      }
+    }).pipe(Effect.catch((error) => Effect.logWarning("Random reactions stopped", error))),
+    onError: (error) => Effect.logError("Random reactions failed", error),
+  }),
+], { discard: true });

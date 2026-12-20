@@ -122,6 +122,12 @@ const LETTER_EMOJIS: Record<string, readonly [name: string, id: string]> = {
   "Ÿ": ["e_y4", "1584179496573992970"],
 };
 
+/** Letter emojis (Discord syntax) spelling a word, one per character, for reactions */
+export const spellWordAsEmojis = (word: string): string[] => Array.from(word).flatMap((character) => {
+  const emoji = LETTER_EMOJIS[character];
+  return emoji === undefined ? [] : [`<:${emoji[0]}:${emoji[1]}>`];
+});
+
 const MAX_LENGTH = 2000;
 
 /** Spell exactly one random word of the text with letter emojis, skipping words that hold a mention, an emoji or a link */
