@@ -12,12 +12,11 @@ import { Clock, Context, Effect, Layer, Option, Redacted, Schema } from "effect"
 const BAZAARLINK_BASE_URL = "https://api.bazaarlink.ai/v1";
 const BAZAARLINK_MODEL = "qwen/qwen3.7-flash:free";
 
-// Cloudflare models and their price in neurons per token (see the Workers AI pricing page, update both together): each call picks one at random, which varies the style and keeps the average cost low:
+// Cheap Cloudflare models and their price in neurons per token (see the Workers AI pricing page, update both together): each call picks one at random, which varies the style and keeps the cost low:
 const CLOUDFLARE_MODELS = [
   { id: "@cf/google/gemma-4-26b-a4b-it", neuronsPerInputToken: 9091 / 1_000_000, neuronsPerOutputToken: 27_273 / 1_000_000 },
   { id: "@cf/zai-org/glm-4.7-flash", neuronsPerInputToken: 5500 / 1_000_000, neuronsPerOutputToken: 36_400 / 1_000_000 },
   { id: "@cf/meta/llama-3.1-8b-instruct-fp8-fast", neuronsPerInputToken: 4119 / 1_000_000, neuronsPerOutputToken: 34_868 / 1_000_000 },
-  { id: "@cf/mistralai/mistral-small-3.1-24b-instruct", neuronsPerInputToken: 31_876 / 1_000_000, neuronsPerOutputToken: 50_488 / 1_000_000 },
 ] as const;
 // Limit what one Cloudflare call can cost: a short answer and only the end of the conversation (the latest message):
 const CLOUDFLARE_MAX_OUTPUT_TOKENS = 200;
