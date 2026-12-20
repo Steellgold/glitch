@@ -122,25 +122,24 @@ const LETTER_EMOJIS: Record<string, readonly [name: string, id: string]> = {
   "Ÿ": ["e_y4", "1584179496573992970"],
 };
 
-// Share of the words turned into emojis, and Discord's 2000 characters:
-const WORD_CHANCE = 0.2;
 const MAX_LENGTH = 2000;
 
-/** Spell about one word in five with letter emojis, skipping words that hold a mention, an emoji or a link */
+/** Spell exactly one random word of the text with letter emojis, skipping words that hold a mention, an emoji or a link */
 export const addLetterEmojis = (text: string, random: () => number): string => {
-  let length = text.length;
-  return text.split(" ").map((word) => {
-    if (random() >= WORD_CHANCE || word.includes("<") || word.includes("http")) return word;
+  const words = text.split(" ");
+  const candidates = words.flatMap((word, index) => word === "" || word.includes("<") || word.includes("http") ? [] : [index]);
+  const index = candidates[Math.floor(random() * candidates.length)];
+  if (index === undefined) return text;
 
-    // Replace every known character of the word, and keep the others:
-    const spelled = word.replace(/./gsu, (character) => {
-      const emoji = LETTER_EMOJIS[character];
-      return emoji === undefined ? character : `<:${emoji[0]}:${emoji[1]}>`;
-    });
+  // Replace every known character of the word, and keep the others:
+  const word = words[index] ?? "";
+  const spelled = word.replace(/./gsu, (character) => {
+    const emoji = LETTER_EMOJIS[character];
+    return emoji === undefined ? character : `<:${emoji[0]}:${emoji[1]}>`;
+  });
 
-    // Leave the word as it is when the message would get too long:
-    if (length + spelled.length - word.length > MAX_LENGTH) return word;
-    length += spelled.length - word.length;
-    return spelled;
-  }).join(" ");
+  // Leave the text as it is when the message would get too long:
+  if (text.length + spelled.length - word.length > MAX_LENGTH) return text;
+  words[index] = spelled;
+  return words.join(" ");
 };
