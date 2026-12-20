@@ -8,6 +8,7 @@ import { OpenRouterSdk } from "#/integrations/openrouter.client";
 import { OpenRouterQuota } from "#/integrations/openrouter.helper-quota";
 import { AiStats } from "#/integrations/stats.client";
 import { aiReplyTrigger } from "#/triggers/ai-reply";
+import { cringeMeterCommandTrigger } from "#/triggers/cringe-meter-command";
 import { discordPresenceTrigger } from "#/triggers/discord-presence";
 import { excludeChannelCommandTrigger } from "#/triggers/exclude-channel-command";
 import { openRouterQuotaTrigger } from "#/triggers/openrouter-quota";
@@ -30,6 +31,7 @@ const main = Effect.gen(function* () {
   yield* openRouterQuotaTrigger;
   yield* statsCommandTrigger;
   yield* excludeChannelCommandTrigger;
+  yield* cringeMeterCommandTrigger;
 
   // Connect to Discord:
   const DISCORD_BOT_TOKEN = yield* env.DISCORD_BOT_TOKEN;
