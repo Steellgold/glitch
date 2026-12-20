@@ -12,10 +12,13 @@ import { Clock, Context, Effect, Layer, Option, Redacted, Schema } from "effect"
 const BAZAARLINK_BASE_URL = "https://api.bazaarlink.ai/v1";
 const BAZAARLINK_MODEL = "qwen/qwen3.7-flash:free";
 
-// Cloudflare model (a 24B Mistral, which moderates itself less than most models, far better than the former 3B) and its price in neurons per token (see the Workers AI pricing page, update both together):
-const CLOUDFLARE_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct";
-const CLOUDFLARE_NEURONS_PER_INPUT_TOKEN = 31_876 / 1_000_000;
-const CLOUDFLARE_NEURONS_PER_OUTPUT_TOKEN = 50_488 / 1_000_000;
+// Cloudflare models and their price in neurons per token (see the Workers AI pricing page, update both together): each call picks one at random, which varies the style and keeps the average cost low:
+const CLOUDFLARE_MODELS = [
+  { id: "@cf/google/gemma-4-26b-a4b-it", neuronsPerInputToken: 9091 / 1_000_000, neuronsPerOutputToken: 27_273 / 1_000_000 },
+  { id: "@cf/zai-org/glm-4.7-flash", neuronsPerInputToken: 5500 / 1_000_000, neuronsPerOutputToken: 36_400 / 1_000_000 },
+  { id: "@cf/meta/llama-3.1-8b-instruct-fp8-fast", neuronsPerInputToken: 4119 / 1_000_000, neuronsPerOutputToken: 34_868 / 1_000_000 },
+  { id: "@cf/mistralai/mistral-small-3.1-24b-instruct", neuronsPerInputToken: 31_876 / 1_000_000, neuronsPerOutputToken: 50_488 / 1_000_000 },
+] as const;
 // Limit what one Cloudflare call can cost: a short answer and only the end of the conversation (the latest message):
 const CLOUDFLARE_MAX_OUTPUT_TOKENS = 200;
 const CLOUDFLARE_MAX_CONVERSATION_CHARS = 2500;
@@ -42,7 +45,7 @@ const ChatCompletion = Schema.Struct({
 });
 
 type ChatInput = { instructions: string; conversation: string };
-type ChatOutput = { text: string; /** True when the provider stopped the reply because of the token limit */ truncated: boolean; inputTokens: number | undefined; outputTokens: number | undefined; usage: string };
+type ChatOutput = { text: string; /** True when the provider stopped the reply because of the token limit */ truncated: boolean; inputTokens: number | undefined; outputTokens: number | undefined; usage: string; /** Model that answered, when the provider chooses it for each call */ model?: string };
 type Provider = {
   name: string;
   /** Library used to call the provider, for the statistics */
@@ -171,13 +174,14 @@ export class AiChat extends Context.Service<AiChat, {
       providers.push({
         name: "cloudflare",
         sdk: "fetch",
-        model: CLOUDFLARE_MODEL,
+        model: CLOUDFLARE_MODELS[0].id,
         isAvailable: Effect.map(Clock.currentTimeMillis, (now) => cloudflareBudget.hasRoom(now)),
         generate: Effect.fn("AiChat.cloudflare")(function* (input) {
-          // Keep only the end of the conversation and reserve the worst-case cost before calling:
+          // Pick the model of this call, keep only the end of the conversation and reserve the worst-case cost before calling:
+          const cloudflareModel = CLOUDFLARE_MODELS[Math.floor(Math.random() * CLOUDFLARE_MODELS.length)] ?? CLOUDFLARE_MODELS[0];
           const conversation = input.conversation.slice(-CLOUDFLARE_MAX_CONVERSATION_CHARS);
           const estimatedInputTokens = Math.ceil((input.instructions.length + conversation.length) / CHARS_PER_TOKEN_ESTIMATE);
-          const reservedNeurons = estimatedInputTokens * CLOUDFLARE_NEURONS_PER_INPUT_TOKEN + CLOUDFLARE_MAX_OUTPUT_TOKENS * CLOUDFLARE_NEURONS_PER_OUTPUT_TOKEN;
+          const reservedNeurons = estimatedInputTokens * cloudflareModel.neuronsPerInputToken + CLOUDFLARE_MAX_OUTPUT_TOKENS * cloudflareModel.neuronsPerOutputToken;
           const reservedAt = yield* Clock.currentTimeMillis;
           if (!cloudflareBudget.reserve(reservedAt, reservedNeurons)) {
             return yield* new AiChatError({ message: "Cloudflare daily neuron budget reached", cause: new Error("budget"), retryAfterMs: FAILURE_COOLDOWN_MS });
@@ -189,16 +193,16 @@ export class AiChat extends Context.Service<AiChat, {
             url: `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID.value}/ai/v1/chat/completions`,
             apiKey: Redacted.value(CLOUDFLARE_API_TOKEN.value),
             body: {
-              model: CLOUDFLARE_MODEL,
+              model: cloudflareModel.id,
               max_tokens: CLOUDFLARE_MAX_OUTPUT_TOKENS,
               messages: [{ role: "system", content: input.instructions }, { role: "user", content: conversation }],
             },
           }).pipe(Effect.onError(() => Effect.flatMap(Clock.currentTimeMillis, (now) => Effect.sync(() => cloudflareBudget.settle(now, reservedNeurons, 0)))));
 
-          const actualNeurons = output.inputTokens === undefined || output.outputTokens === undefined ? reservedNeurons : output.inputTokens * CLOUDFLARE_NEURONS_PER_INPUT_TOKEN + output.outputTokens * CLOUDFLARE_NEURONS_PER_OUTPUT_TOKEN;
+          const actualNeurons = output.inputTokens === undefined || output.outputTokens === undefined ? reservedNeurons : output.inputTokens * cloudflareModel.neuronsPerInputToken + output.outputTokens * cloudflareModel.neuronsPerOutputToken;
           cloudflareBudget.settle(yield* Clock.currentTimeMillis, reservedNeurons, actualNeurons);
-          yield* Effect.logInfo(`Cloudflare cost: about ${actualNeurons.toFixed(1)} neurons`);
-          return output;
+          yield* Effect.logInfo(`Cloudflare cost: about ${actualNeurons.toFixed(1)} neurons (${cloudflareModel.id})`);
+          return { ...output, model: cloudflareModel.id };
         }),
       });
     }
@@ -216,9 +220,9 @@ export class AiChat extends Context.Service<AiChat, {
     });
 
     // Save the outcome of one provider attempt (a statistics failure never breaks a reply):
-    const saveStats = (provider: Provider, startedAt: number, outcome: Pick<AiRequestRecord, "error" | "inputTokens" | "outputTokens" | "success">) => Effect.gen(function* () {
+    const saveStats = (provider: Provider, model: string, startedAt: number, outcome: Pick<AiRequestRecord, "error" | "inputTokens" | "outputTokens" | "success">) => Effect.gen(function* () {
       const latencyMs = (yield* Clock.currentTimeMillis) - startedAt;
-      yield* stats.record({ createdAt: startedAt, provider: provider.name, sdk: provider.sdk, model: provider.model, latencyMs, ...outcome });
+      yield* stats.record({ createdAt: startedAt, provider: provider.name, sdk: provider.sdk, model, latencyMs, ...outcome });
     }).pipe(Effect.catch((error) => Effect.logWarning(`Could not save the AI request statistics: ${error.message}`)));
 
     const generate = Effect.fn("AiChat.generate")(function* (input: ChatInput) {
@@ -231,14 +235,14 @@ export class AiChat extends Context.Service<AiChat, {
         const output = yield* provider.generate(input).pipe(Effect.catch((error) => Effect.gen(function* () {
           pausedUntil.set(provider.name, (yield* Clock.currentTimeMillis) + error.retryAfterMs);
           yield* Effect.logWarning(`AI provider ${provider.name} failed, paused for ${String(Math.round(error.retryAfterMs / 1000))}s: ${error.message}`);
-          yield* saveStats(provider, now, { success: false, inputTokens: null, outputTokens: null, error: error.message.slice(0, 200) });
+          yield* saveStats(provider, provider.model, now, { success: false, inputTokens: null, outputTokens: null, error: error.message.slice(0, 200) });
           return null;
         })));
         if (output === null) continue;
 
-        yield* saveStats(provider, now, { success: true, inputTokens: output.inputTokens ?? null, outputTokens: output.outputTokens ?? null, error: null });
+        yield* saveStats(provider, output.model ?? provider.model, now, { success: true, inputTokens: output.inputTokens ?? null, outputTokens: output.outputTokens ?? null, error: null });
         // A reply cut by the token limit is trimmed back to its last complete sentence:
-        return { text: output.truncated ? trimToLastSentence(output.text) : output.text, provider: provider.name, model: provider.model, usage: output.usage, inputTokens: output.inputTokens ?? 0, outputTokens: output.outputTokens ?? 0 };
+        return { text: output.truncated ? trimToLastSentence(output.text) : output.text, provider: provider.name, model: output.model ?? provider.model, usage: output.usage, inputTokens: output.inputTokens ?? 0, outputTokens: output.outputTokens ?? 0 };
       }
 
       return yield* new AiChatError({ message: "No AI provider is available", cause: new Error("all providers failed or unavailable"), retryAfterMs: FAILURE_COOLDOWN_MS });
