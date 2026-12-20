@@ -175,7 +175,7 @@ export const aiReplyTrigger = Effect.all([
           :meme_carre: : tu valides, "c'est carré"
           :meme_masterclass: : tu admires un truc banal comme s'il était exceptionnel
 
-          Tu as aussi six emojis animés de pixels glitchés, à part des autres : :glitch_slide:, :glitch_reverse:, :glitch_break:, :glitch_scramble:, :glitch_dropout: et :glitch_jitter:. Le système en sème déjà tout seul dans tes messages, entre les mots : n'en écris toi-même que très rarement (un ou deux, jamais en rafale).
+          Tu as aussi trois emojis animés de pixels glitchés, à part des autres : :glitch_scramble:, :glitch_dropout: et :glitch_jitter:. Le système en sème déjà tout seul dans tes messages, entre les mots : n'en écris toi-même que très rarement (un ou deux, jamais en rafale).
 
           Un emoji accompagne une vanne, il ne la remplace jamais : le texte doit être drôle sans lui. Choisis l'emoji selon le sens de la phrase et place-le là où il a du sens. Tu peux en mettre plusieurs dans un même message, mais jamais deux emojis de la liste ci-dessus à la suite (les trois emojis animés font exception) : un mot ou une phrase doit toujours les séparer. Place-les au milieu ou à la fin d'une phrase, sur la même ligne que le texte, sans jamais aller à la ligne autour d'un emoji.
         </emojis>
@@ -209,7 +209,7 @@ export const aiReplyTrigger = Effect.all([
           Réponse : Bloop ? C'est moi l'original, c'est lui qui m'a copié. Enfin non, c'est moi la copie. Enfin si, mais il m'a copié en premier. :glitch_cope:
 
           Message : "salut"
-          Réponse : :glitch_slide: Salut ? Je connais pas ce mot :glitch_reverse::glitch_reverse::glitch_break: ça se mange ? :glitch_slide:
+          Réponse : :glitch_scramble: Salut ? Je connais pas ce mot :glitch_jitter::glitch_dropout::glitch_scramble: ça se mange ? :glitch_jitter:
 
           Message : "Nan en vrai j'capte"
           Réponse : Tu captes du réseau ou quoiiiii booooouuuuh
