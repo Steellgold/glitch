@@ -17,7 +17,6 @@ import { MessageType, PermissionFlagsBits } from "discord.js";
 import { Clock, Effect } from "effect";
 import { randomUUID } from "node:crypto";
 
-const NO_QUOTA_REPLY = "J'ai trop bossé aujourd'hui, je cherche un financement pour tourner 24/7. Réveillez-moi quand le budget passe.";
 const DISCORD_MAX_MESSAGE_LENGTH = 2000;
 const MAX_GENERATION_ATTEMPTS = 2;
 const CRINGE_METER_RANDOM_CHANCE = 0.15;
@@ -109,18 +108,14 @@ export const aiReplyTrigger = Effect.all([
       // Keep typing while handling this message:
       yield* (yield* DiscordTyping).keep(message.channelId);
 
-      // Identify the reply in logs and handle exhausted quota:
+      // Identify the reply in logs:
       yield* Effect.annotateLogsScoped({ "Discord reply": randomUUID().slice(0, 8) });
       const startedAt = yield* Clock.currentTimeMillis;
 
       yield* Effect.logInfo(`Reply started for message ${message.id} from @${message.author.username}`);
 
-      if (!(yield* (yield* AiChat).isAvailable)) {
-        if (isBloop) return;
-        yield* tryDiscord(() => message.reply({ content: NO_QUOTA_REPLY, allowedMentions: { parse: [] } }));
-        yield* Effect.logInfo(`Quota reply sent to @${message.author.username} | every provider is exhausted or unavailable | ${String((yield* Clock.currentTimeMillis) - startedAt)}ms`);
-        return;
-      }
+      // Stay silent while every provider is exhausted or unavailable (the presence shows the pause):
+      if (!(yield* (yield* AiChat).isAvailable)) return yield* Effect.logInfo(`Message ${message.id} ignored: every provider is exhausted or unavailable`);
 
       // Fetch the history before the target message when the requester can read it:
       const canReadHistory = getDiscordChannelPermissions(message.member, message.channel)

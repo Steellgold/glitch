@@ -5,7 +5,7 @@ import { env } from "#/utils/env";
 import { retryTransient } from "#/utils/retry";
 import { trigger } from "#/utils/trigger";
 import dedent from "dedent";
-import { Effect } from "effect";
+import { DateTime, Effect } from "effect";
 
 export const openRouterQuotaTrigger = Effect.all([
   trigger.cron({
@@ -20,6 +20,9 @@ export const openRouterQuotaTrigger = Effect.all([
 
       // Snapshot quota before fetching the key and account limits in parallel:
       const wasExhausted = yield* quota.isExhausted;
+
+      // While exhausted, check again only at the top of each hour:
+      if (wasExhausted && DateTime.getPartUtc(yield* DateTime.now, "minute") !== 0) return;
       const [{ data: keyData }, creditsResponse] = yield* Effect.all([
         tryOpenRouter(() => openRouter.apiKeys.getCurrentKeyMetadata()).pipe(retryTransient),
         tryOpenRouter(() => openRouter.credits.getCredits()).pipe(
