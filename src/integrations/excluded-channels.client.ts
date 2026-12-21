@@ -29,6 +29,10 @@ export const makeExcludedChannels = (path: string) => Effect.acquireRelease(
     database.prepare("INSERT INTO excluded_channels (channel_id, created_at) VALUES (?, ?)").run(channelId, Date.now());
     return true;
   }),
+  list: () => tryDatabase("list the channels", () => database.prepare("SELECT channel_id FROM excluded_channels ORDER BY created_at, rowid").all().map((row) => String(row.channel_id))),
+  remove: (channelId) => tryDatabase("remove a channel", () => {
+    database.prepare("DELETE FROM excluded_channels WHERE channel_id = ?").run(channelId);
+  }),
 })));
 
 /** Channels where the bot never answers nor acts, saved for good in the same SQLite file as the statistics (a persistent volume keeps it across deployments) */
@@ -37,6 +41,10 @@ export class ExcludedChannels extends Context.Service<ExcludedChannels, {
   readonly has: (channelId: string) => Effect.Effect<boolean, ExcludedChannelsError>;
   /** Exclude the channel, or allow it again when it was already excluded; returns whether it is now excluded */
   readonly toggle: (channelId: string) => Effect.Effect<boolean, ExcludedChannelsError>;
+  /** Every excluded channel id, oldest exclusion first */
+  readonly list: () => Effect.Effect<string[], ExcludedChannelsError>;
+  /** Allow the channel again (nothing happens when it was not excluded) */
+  readonly remove: (channelId: string) => Effect.Effect<void, ExcludedChannelsError>;
 }>()("discord-agent/integrations/ExcludedChannels") {
   public static readonly layer = Layer.effect(ExcludedChannels, Effect.gen(function* () {
     return yield* makeExcludedChannels(yield* env.STATS_DB_PATH);

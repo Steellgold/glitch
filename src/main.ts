@@ -13,6 +13,7 @@ import { discordPresenceTrigger } from "#/triggers/discord-presence";
 import { excludeChannelCommandTrigger } from "#/triggers/exclude-channel-command";
 import { openRouterQuotaTrigger } from "#/triggers/openrouter-quota";
 import { randomReactionsTrigger } from "#/triggers/random-reactions";
+import { reincludeChannelCommandTrigger } from "#/triggers/reinclude-channel-command";
 import { replyModelCommandTrigger } from "#/triggers/reply-model-command";
 import { statsCommandTrigger } from "#/triggers/stats-command";
 import { env } from "#/utils/env";
@@ -35,6 +36,7 @@ const main = Effect.gen(function* () {
   yield* openRouterQuotaTrigger;
   yield* statsCommandTrigger;
   yield* excludeChannelCommandTrigger;
+  yield* reincludeChannelCommandTrigger;
   yield* cringeMeterCommandTrigger;
 
   // Connect to Discord:
