@@ -5,7 +5,7 @@ WORKDIR /app
 RUN apk add --no-cache fontconfig ttf-dejavu
 
 # Install PNPM:
-RUN npm install -g pnpm
+RUN npm install -g pnpm@11.25.0
 
 # Install dependencies:
 COPY ./package.json ./pnpm-lock.yaml ./pnpm-workspace.yaml ./
