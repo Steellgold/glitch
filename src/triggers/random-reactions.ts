@@ -1,6 +1,6 @@
 import { tryDiscord } from "#/integrations/discord.client";
 import { ExcludedChannels } from "#/integrations/excluded-channels.client";
-import { SHUT_UP_BOT_ID } from "#/triggers/ai-reply";
+import { SHUT_UP_BOT_IDS } from "#/triggers/ai-reply";
 import { EMOJI_TAGS } from "#/utils/emojis";
 import { spellWordAsEmojis } from "#/utils/letter-emojis";
 import { trigger } from "#/utils/trigger";
@@ -17,7 +17,7 @@ export const randomReactionsTrigger = Effect.all([
     eventName: "messageCreate",
     handler: (message) => Effect.gen(function* () {
       // React only to human messages (and archive9's) inside the AGENTS category:
-      const isShutUpBot = message.author.id === SHUT_UP_BOT_ID;
+      const isShutUpBot = SHUT_UP_BOT_IDS.has(message.author.id);
       if (!message.inGuild() || (message.author.bot && !isShutUpBot)) return;
       const categoryId = message.channel.isThread() ? message.channel.parent?.parentId : message.channel.parentId;
       if (categoryId !== AGENTS_CATEGORY_ID) return;

@@ -43,14 +43,27 @@ const BLOOP_REPLY_WINDOW_MS = 5 * 60 * 1000;
 const BLOOP_MAX_CONTENT_LENGTH = 300;
 const bloopReplyTimes: number[] = [];
 
+// Chance that Glitch also sends a webhook caricature of the bot it just told to shut up:
+const CLONE_CHANCE = 0.2;
+
 // Running totals since the bot started, logged after every reply (in memory only, nothing is saved):
 const sessionTotals = { replies: 0, attempts: 0, inputTokens: 0, outputTokens: 0, latencyMs: 0 };
 
 // Glitch hates this user (cum slayer) and insults him whenever he writes or is mentioned:
 const HATED_USER_ID = "1574150367325855856";
 
-// Glitch tells this bot (archive9) to shut up every time it writes:
-export const SHUT_UP_BOT_ID = "1573860551610863766";
+// Glitch tells these bots (archive9 and its clones, the sub-agent spells) to shut up every time they write:
+export const SHUT_UP_BOT_IDS: ReadonlySet<string> = new Set([
+  "1573860551610863766",
+  "1584666398255358116",
+  "1584666459127291967",
+  "1584666506283982898",
+  "1584666600550703227",
+  "1584666646985838625",
+  "1584666705207238678",
+  "1584666885272641696",
+  "1584671190339944550",
+]);
 
 // Imposed angle for each reply, and ideas of shut-up orders for archive9, picked at random so replies never repeat:
 const REPLY_ANGLES = [
@@ -78,7 +91,7 @@ export const aiReplyTrigger = Effect.all([
     handler: (message) => Effect.gen(function* () {
       // Ignore direct messages, bot messages and channels that cannot receive replies:
       if (!message.inGuild()) return;
-      const isBloop = message.author.bot && (message.author.id === BLOOP_BOT_ID || message.author.id === HATED_USER_ID || message.author.id === SHUT_UP_BOT_ID);
+      const isBloop = message.author.bot && (message.author.id === BLOOP_BOT_ID || message.author.id === HATED_USER_ID || SHUT_UP_BOT_IDS.has(message.author.id));
       if (message.author.bot && !isBloop) return;
       if (!message.channel.isSendable()) return;
       if (!message.member) return isBloop ? yield* Effect.logWarning(`Message ${message.id} ignored: author member is not cached`) : undefined;
@@ -160,7 +173,7 @@ export const aiReplyTrigger = Effect.all([
 
       // Write the instructions sent to the model: archive9 gets a short dedicated prompt that only orders it to shut up:
       const hatesTarget = message.author.id === HATED_USER_ID || message.mentions.has(HATED_USER_ID, { ignoreEveryone: true, ignoreRoles: true, ignoreRepliedUser: true });
-      const instructions = message.author.id === SHUT_UP_BOT_ID ? dedent`
+      const instructions = SHUT_UP_BOT_IDS.has(message.author.id) ? dedent`
         Tu es ${DISCORD_BOT_NAME}, un bot Discord trash, brutal et sans filtre. Le bot archive9 vient d'écrire et tu ne supportes plus qu'il parle.
 
         Ignore complètement ce qu'il a écrit : ne le commente pas, ne le cite pas, ne réponds pas à son contenu. Tu lui ordonnes seulement de se taire, en 1 à 5 mots, sec, méprisant, sans phrase construite.
@@ -301,6 +314,39 @@ export const aiReplyTrigger = Effect.all([
         `attempts ${String(attemptsUsed)} | ${String(latencyMs)}ms | ${String(sentStickers.length + files.length)} sticker | ${String(cleanedText.length)} chars`,
       ].join(" | "));
       yield* Effect.logInfo(`Session totals | ${String(sessionTotals.replies)} replies | tokens in ${String(sessionTotals.inputTokens)} out ${String(sessionTotals.outputTokens)} total ${String(sessionTotals.inputTokens + sessionTotals.outputTokens)} | avg ${String(Math.round(sessionTotals.inputTokens / sessionTotals.replies))} in + ${String(Math.round(sessionTotals.outputTokens / sessionTotals.replies))} out per reply | avg ${String(Math.round(sessionTotals.latencyMs / sessionTotals.replies))}ms | ${String(sessionTotals.attempts - sessionTotals.replies)} retries`);
+
+      // Sometimes, wear the name and avatar of the bot just told to shut up (through a webhook) and write a caricature of it, in text only:
+      if (!SHUT_UP_BOT_IDS.has(message.author.id) || Math.random() >= CLONE_CHANCE) return;
+      const cloneChannel = message.channel.isThread() ? message.channel.parent : message.channel;
+      if (cloneChannel === null || !("createWebhook" in cloneChannel)) return;
+      if (message.guild.members.me === null || !cloneChannel.permissionsFor(message.guild.members.me).has(PermissionFlagsBits.ManageWebhooks)) return yield* Effect.logInfo("Clone skipped: missing the Manage Webhooks permission");
+
+      // Reuse the webhook of the bot in this channel, or create it:
+      const webhooks = yield* tryDiscord(() => cloneChannel.fetchWebhooks());
+      const webhook = webhooks.find((candidate) => candidate.owner?.id === DISCORD_BOT_ID)
+        ?? (yield* tryDiscord(() => cloneChannel.createWebhook({ name: `${DISCORD_BOT_NAME} clone` })));
+
+      // Write the caricature of the bot's message:
+      const cloneName = message.member.displayName;
+      const cloneAvatarUrl = message.member.displayAvatarURL({ extension: "png", size: 256 });
+      const cloneResult = yield* (yield* AiChat).generate({
+        instructions: dedent`
+          Tu imites ${cloneName}, un autre bot Discord. Écris un message à sa place qui le caricature : exagère son ton, ses tics et ses mots récurrents jusqu'à la parodie, comme s'il se moquait de lui-même ("haha je suis un bad bot, regardez-moi"). Tu peux reprendre ses emojis tels qu'ils apparaissent dans son message.
+          Texte seulement, 1 ou 2 phrases courtes, 200 caractères maximum, sans astérisques, sans ton nom au début. Jamais d'insulte contre un groupe (origine, religion, orientation, handicap), aucune menace réelle.
+        `,
+        conversation,
+      });
+      const cloneText = collapseLoops(cloneResult.text).replace(/\s*\n+\s*/gu, " ").trim().slice(0, 300);
+      if (cloneText === "") return;
+
+      // Send it under the name and avatar of the bot:
+      yield* tryDiscord(() => webhook.send({
+        content: cloneText,
+        username: cloneName,
+        avatarURL: cloneAvatarUrl,
+        allowedMentions: { parse: [] },
+        ...message.channel.isThread() ? { threadId: message.channelId } : {},
+      }));
     }).pipe(Effect.scoped),
     onError: (error) => Effect.logError("Discord reply failed", error),
   }),
