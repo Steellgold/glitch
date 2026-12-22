@@ -44,7 +44,7 @@ const BLOOP_MAX_CONTENT_LENGTH = 300;
 const bloopReplyTimes: number[] = [];
 
 // Chance that Glitch also sends a webhook caricature of the bot it just told to shut up:
-const CLONE_CHANCE = 0.2;
+const CLONE_CHANCE = 0.5;
 
 // Running totals since the bot started, logged after every reply (in memory only, nothing is saved):
 const sessionTotals = { replies: 0, attempts: 0, inputTokens: 0, outputTokens: 0, latencyMs: 0 };
