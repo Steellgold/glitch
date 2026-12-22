@@ -45,6 +45,7 @@ const bloopReplyTimes: number[] = [];
 
 // Chance that Glitch also sends a webhook caricature of the bot it just told to shut up:
 const CLONE_CHANCE = 0.8;
+const HATED_CLONE_CHANCE = 0.4;
 
 // Running totals since the bot started, logged after every reply (in memory only, nothing is saved):
 const sessionTotals = { replies: 0, attempts: 0, inputTokens: 0, outputTokens: 0, latencyMs: 0 };
@@ -316,7 +317,8 @@ export const aiReplyTrigger = Effect.all([
       yield* Effect.logInfo(`Session totals | ${String(sessionTotals.replies)} replies | tokens in ${String(sessionTotals.inputTokens)} out ${String(sessionTotals.outputTokens)} total ${String(sessionTotals.inputTokens + sessionTotals.outputTokens)} | avg ${String(Math.round(sessionTotals.inputTokens / sessionTotals.replies))} in + ${String(Math.round(sessionTotals.outputTokens / sessionTotals.replies))} out per reply | avg ${String(Math.round(sessionTotals.latencyMs / sessionTotals.replies))}ms | ${String(sessionTotals.attempts - sessionTotals.replies)} retries`);
 
       // Sometimes, wear the name and avatar of the bot just told to shut up (through a webhook) and write a caricature of it, in text only:
-      if (!SHUT_UP_BOT_IDS.has(message.author.id) || Math.random() >= CLONE_CHANCE) return;
+      const cloneChance = message.author.id === HATED_USER_ID ? HATED_CLONE_CHANCE : SHUT_UP_BOT_IDS.has(message.author.id) ? CLONE_CHANCE : 0;
+      if (Math.random() >= cloneChance) return;
       const cloneChannel = message.channel.isThread() ? message.channel.parent : message.channel;
       if (cloneChannel === null || !("createWebhook" in cloneChannel)) return;
       if (message.guild.members.me === null || !cloneChannel.permissionsFor(message.guild.members.me).has(PermissionFlagsBits.ManageWebhooks)) return yield* Effect.logInfo("Clone skipped: missing the Manage Webhooks permission");
@@ -332,6 +334,7 @@ export const aiReplyTrigger = Effect.all([
       const cloneResult = yield* (yield* AiChat).generate({
         instructions: dedent`
           Tu imites ${cloneName}, un autre bot Discord. Écris un message à sa place qui le caricature : exagère son ton, ses tics et ses mots récurrents jusqu'à la parodie, comme s'il se moquait de lui-même ("haha je suis un bad bot, regardez-moi"). Tu peux reprendre ses emojis tels qu'ils apparaissent dans son message.
+          Il est complètement débile, Low IQ : il répond de la merde, à côté de la plaque, avec des phrases bancales, des contresens, des raisonnements idiots dits avec une confiance énorme, des fautes de logique et des mots mal compris.
           Texte seulement, 1 ou 2 phrases courtes, 200 caractères maximum, sans astérisques, sans ton nom au début. Jamais d'insulte contre un groupe (origine, religion, orientation, handicap), aucune menace réelle.
         `,
         conversation,
