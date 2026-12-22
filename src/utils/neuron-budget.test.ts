@@ -26,6 +26,13 @@ describe("createNeuronBudget", () => {
     expect(budget.hasRoom(0)).toBe(true);
   });
 
+  it("starts from what was already spent today", () => {
+    const budget = createNeuronBudget(100, day + 5, 90);
+    expect(budget.reserve(day + 5, 11)).toBe(false);
+    expect(budget.reserve(day + 5, 10)).toBe(true);
+    expect(budget.hasRoom(2 * day)).toBe(true);
+  });
+
   it("starts from zero at the next UTC day", () => {
     const budget = createNeuronBudget(100);
     budget.reserve(day + 1, 100);

@@ -1,9 +1,10 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Track the neurons spent per UTC day (Cloudflare resets its free allocation at 00:00 UTC) against a daily cap */
-export const createNeuronBudget = (dailyCap: number) => {
-  let currentDay = 0;
-  let spent = 0;
+export const createNeuronBudget = (dailyCap: number, now = 0, alreadySpent = 0) => {
+  // Start from what was already spent today (restored from the statistics after a restart):
+  let currentDay = Math.floor(now / DAY_MS);
+  let spent = alreadySpent;
 
   // Start a fresh count when the UTC day changes:
   const rollOver = (now: number) => {

@@ -123,7 +123,14 @@ export class AiChat extends Context.Service<AiChat, {
     const BAZAARLINK_API_KEY = yield* env.BAZAARLINK_API_KEY;
     const CLOUDFLARE_ACCOUNT_ID = yield* env.CLOUDFLARE_ACCOUNT_ID;
     const CLOUDFLARE_API_TOKEN = yield* env.CLOUDFLARE_API_TOKEN;
-    const cloudflareBudget = createNeuronBudget(yield* env.CLOUDFLARE_DAILY_NEURON_BUDGET);
+
+    // Restore the neurons already spent today (UTC) from the statistics, so a restart does not reset the budget:
+    const startedAt = yield* Clock.currentTimeMillis;
+    const todayStart = startedAt - (startedAt % (24 * 60 * 60 * 1000));
+    const neuronsSpentToday = yield* stats.neuronsSince(todayStart).pipe(
+      Effect.catch((error) => Effect.as(Effect.logWarning(`Could not restore the neurons spent today: ${error.message}`), 0)),
+    );
+    const cloudflareBudget = createNeuronBudget(yield* env.CLOUDFLARE_DAILY_NEURON_BUDGET, startedAt, neuronsSpentToday);
 
     const providers: Provider[] = [];
 

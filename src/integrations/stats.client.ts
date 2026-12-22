@@ -104,6 +104,11 @@ export const makeAiStats = (path: string) => Effect.acquireRelease(
       .run(entry.createdAt, entry.provider, entry.sdk, entry.model, entry.success ? 1 : 0, entry.inputTokens, entry.outputTokens, entry.neurons, entry.latencyMs, entry.error);
   }),
 
+  neuronsSince: (since) => tryStats("read the neurons spent", () => {
+    const row = database.prepare("SELECT COALESCE(SUM(neurons), 0) AS neurons FROM ai_requests WHERE created_at >= ?").get(since);
+    return Number(row?.neurons ?? 0);
+  }),
+
   summary: ({ period, provider }) => tryStats("read the summary", () => database.prepare(`
     SELECT
       ${PERIOD_SQL[period]} AS period,
@@ -139,6 +144,8 @@ export const makeAiStats = (path: string) => Effect.acquireRelease(
 export class AiStats extends Context.Service<AiStats, {
   /** Save one AI request */
   readonly record: (entry: AiRequestRecord) => Effect.Effect<void, StatsError>;
+  /** Neurons spent by all requests since this epoch millisecond timestamp */
+  readonly neuronsSince: (since: number) => Effect.Effect<number, StatsError>;
   /** Totals grouped by period (all time, day, month or year), provider, SDK and model, newest period first */
   readonly summary: (query: { period: StatsPeriod; provider?: string | undefined }) => Effect.Effect<StatsSummaryRow[], StatsError>;
   /** Individual requests, newest first (all of them without a limit) */

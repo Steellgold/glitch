@@ -58,4 +58,13 @@ describe("AiStats", () => {
     assert.strictEqual(all[0]?.created_at, "2026-01-01T12:00:00Z");
     assert.lengthOf(yield* stats.requests({ limit: 1 }), 1);
   }).pipe(Effect.scoped));
+
+  it.effect("sums the neurons spent since a timestamp", () => Effect.gen(function* () {
+    const stats = yield* makeAiStats(":memory:");
+    yield* stats.record(request({ createdAt: Date.UTC(2026, 0, 1, 23), neurons: 5 }));
+    yield* stats.record(request({ createdAt: Date.UTC(2026, 0, 2, 1), neurons: 12.5 }));
+    yield* stats.record(request({ createdAt: Date.UTC(2026, 0, 2, 2), neurons: null }));
+
+    assert.strictEqual(yield* stats.neuronsSince(Date.UTC(2026, 0, 2)), 12.5);
+  }).pipe(Effect.scoped));
 });
