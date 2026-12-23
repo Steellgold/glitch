@@ -29,6 +29,8 @@ type GenerateInput = {
 };
 type Failure = SchoolAiError | SchoolAiBudgetError | SchoolDbError;
 
+// A single Cloudflare model for the school, so the bots sound the same from one reply to the next (the gateway takes over when it fails):
+const SCHOOL_MODELS = CLOUDFLARE_MODELS.filter((model) => model.id === "@cf/google/gemma-4-26b-a4b-it");
 const DEFAULT_MAX_OUTPUT_TOKENS = 400;
 // Cautious estimate of characters per token, to check the neuron budget before a call:
 const CHARS_PER_TOKEN_ESTIMATE = 3;
@@ -121,7 +123,7 @@ export class SchoolAi extends Context.Service<SchoolAi, {
       });
 
       let lastError: SchoolAiError | undefined;
-      for (const model of CLOUDFLARE_MODELS) {
+      for (const model of SCHOOL_MODELS) {
         // Stop when the neurons of the day (counted by every school process in the statistics) would pass the cap:
         const startedAt = yield* Clock.currentTimeMillis;
         const spent = yield* stats.neuronsSince(startedAt - (startedAt % DAY_MS)).pipe(Effect.catch(() => Effect.succeed(0)));
