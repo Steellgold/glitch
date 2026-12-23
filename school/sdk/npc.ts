@@ -74,6 +74,8 @@ export type NpcDefinition = {
   readonly tools: readonly NpcTool[];
   /** How many previous messages of the channel the NPC remembers when it answers (a short memory for the dunces, a long one for the studious) */
   readonly memory?: number;
+  /** Custom statuses shown in the member list, one picked at random every half hour */
+  readonly statuses?: readonly string[];
   /** Discord id of the bot account, used to mention it */
   readonly discordId?: string;
   /** How a student reacts to others: "model" answers politely, "rowdy" jokes and talks back */

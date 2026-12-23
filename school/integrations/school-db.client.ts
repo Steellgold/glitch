@@ -127,10 +127,8 @@ const SCHEMA = `
   );
 `;
 
-// One-off wipe: when this number is higher than the one stored in the database, every table but the settings is emptied once at the next start.
-// Bump it to wipe again (the /config settings and the school flags are kept):
-const DATA_RESET_VERSION = 1;
-const RESETTABLE_TABLES = ["topics", "lesson_sessions", "knowledge", "pending_questions", "evaluations", "grades", "human_reputation", "dm_contacts", "agent_exchange_counters", "ai_usage_school"] as const;
+// Tables emptied by the /reset command (the /config settings and the school flags are kept):
+export const RESETTABLE_TABLES = ["topics", "lesson_sessions", "knowledge", "pending_questions", "evaluations", "grades", "human_reputation", "dm_contacts", "agent_exchange_counters", "ai_usage_school"] as const;
 
 /** Open the school database (a SQLite file shared by every school process) and create its tables */
 export const makeSchoolDb = (path: string) => Effect.acquireRelease(
@@ -139,14 +137,6 @@ export const makeSchoolDb = (path: string) => Effect.acquireRelease(
     const database = new DatabaseSync(path);
     database.exec(SCHEMA);
 
-    // The reset runs in one write transaction, so the school processes starting together wipe the data only once:
-    database.exec("BEGIN IMMEDIATE");
-    const stored = database.prepare("SELECT value FROM settings WHERE key = 'data_reset_version'").get();
-    if (Number(stored?.value ?? 0) < DATA_RESET_VERSION) {
-      for (const table of RESETTABLE_TABLES) database.exec(`DELETE FROM ${table}`);
-      database.prepare("INSERT INTO settings (key, value) VALUES ('data_reset_version', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(String(DATA_RESET_VERSION));
-    }
-    database.exec("COMMIT");
     return database;
   }),
   (database) => Effect.sync(() => database.close()),

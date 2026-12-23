@@ -89,6 +89,8 @@ Personnel facultatif, actif seulement si le jeton existe : Proviseur, Secrétair
 | `/interro` | Tous | Le professeur corrige ce que les élèves ont retenu. |
 | `/sources` | Tous | Sources du dernier cours. |
 | `/notes`, `/bulletin` | Tous | Notes, bulletin, tableau des menteurs. |
+| `/classe` | Tous | Une fiche par personnage (avatar, rôle, mémoire, crédulité, outils, moyenne), visible par toi seul. |
+| `/reset` | Propriétaire | Vide les données de l'école. |
 | `/oublie-moi` | Tous | Efface réputation et contacts. |
 | `/stats` | Tous | Usage IA de l'école par fournisseur. |
 
@@ -107,7 +109,7 @@ Piper (modèles français dans `/opt/voices`) synthétise un WAV par réplique, 
 
 Un fichier SQLite (`SCHOOL_DB_PATH`) : sujets, cours, cahiers, notes, réputation, compteurs, budgets. Les statistiques IA sont dans `SCHOOL_STATS_DB_PATH`.
 
-**Remise à zéro unique** : la constante `DATA_RESET_VERSION` de `school/integrations/school-db.client.ts` vaut 1. Au démarrage, si la base ne l'a pas encore enregistrée, toutes les tables de données sont vidées une fois (les réglages de `/config` et l'état de pause sont conservés). Pour recommencer, incrémenter la constante.
+**Remise à zéro** : la commande `/reset` (propriétaire uniquement) vide toutes les tables de données (sujets, cours, cahiers, notes, réputation, contacts, compteurs, budgets IA). Les réglages de `/config` et l'état de pause sont conservés.
 
 ## Variables d'environnement
 
@@ -128,3 +130,8 @@ La liste complète et les valeurs par défaut sont dans `school/env.ts`.
 ## Droits Discord à donner
 
 Message Content (intent) sur chaque bot ; voir le salon, écrire, lire l'historique ; pour le professeur, créer des fils publics, écrire dans les fils et « Définir le statut du salon vocal » ; se connecter et parler dans les salons vocaux.
+
+
+## Statuts
+
+Chaque personnage affiche un statut personnalisé dans la liste des membres, tiré au hasard dans son champ `statuses` (`school/npcs/personalities.ts`) au démarrage puis toutes les 30 minutes. Le technicien n'en a pas.

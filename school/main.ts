@@ -16,8 +16,8 @@ import { ordersTrigger, verifyCourseChannel } from "#school/triggers/orders";
 import { spontaneousTrigger } from "#school/triggers/spontaneous";
 import { VoicePlayer } from "#school/voice/voice-player";
 import { VoiceTts } from "#school/voice/voice-tts";
-import { GatewayIntentBits } from "discord.js";
-import { Cause, Config, Effect, Layer, Redacted } from "effect";
+import { ActivityType, GatewayIntentBits } from "discord.js";
+import { Cause, Config, Effect, Layer, Random, Redacted } from "effect";
 
 // Uncaught exception handler (outside any Effect fiber):
 process.on("uncaughtException", (error, origin) => {
@@ -38,12 +38,22 @@ const main = Effect.gen(function* () {
     yield* makeStatsCommand({ providers: ["cloudflare", "gateway"], fileNamePrefix: "ecole" });
   }
 
+  // Show a custom status in the member list, and change it every half hour:
+  const changeStatus = Effect.gen(function* () {
+    const client = yield* DiscordClient;
+    if (!client.isReady() || npc.statuses === undefined || npc.statuses.length === 0) return;
+    const state = npc.statuses[yield* Random.nextIntBetween(0, npc.statuses.length - 1)];
+    client.user.setPresence({ status: "online", activities: [{ name: "Custom Status", type: ActivityType.Custom, state }] });
+  });
+  yield* trigger.cron({ cronName: "school-status", cronPattern: "*/30 * * * *", triggerAtStartup: false, handler: changeStatus });
+
   // Tell the supervisor when connected, and let the teacher check the course channel (nothing is written):
   yield* trigger.discordEvent({
     eventName: "clientReady",
     handler: () => Effect.gen(function* () {
       yield* Effect.logInfo(`${npc.displayName} is ready`);
       yield* Effect.sync(() => process.send?.({ type: "ready", npcId: npc.id }));
+      yield* changeStatus;
       if (npc.kind !== "teacher") return;
       yield* verifyCourseChannel().pipe(
         Effect.tap(() => Effect.logInfo("Course channel verified: threads are allowed")),

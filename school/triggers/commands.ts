@@ -7,9 +7,10 @@ import { AgentCharter } from "#school/integrations/agent-charter";
 import { averageScore, forgetUserData, liarsBoard, readFlag, saveEvaluation, saveGrade, scoreFor, studentAverage, ungradedBeliefs, writeFlag } from "#school/integrations/notebook.helper";
 import { SchoolAi } from "#school/integrations/school-ai.client";
 import { CONFIG_FIELDS, CONFIG_GROUPS, parseField, planningError, readConfig, writeConfig } from "#school/integrations/school-config";
-import { SchoolDb } from "#school/integrations/school-db.client";
+import { RESETTABLE_TABLES, SchoolDb } from "#school/integrations/school-db.client";
 import { ALL_NPCS, schoolTeacher as teacher } from "#school/npcs/registry";
-import { LabelBuilder, ModalBuilder, PermissionFlagsBits, SlashCommandBuilder, TextInputBuilder, TextInputStyle } from "discord.js";
+import { DEFAULT_MEMORY } from "#school/runtime/chat";
+import { ContainerBuilder, LabelBuilder, ModalBuilder, PermissionFlagsBits, SectionBuilder, SlashCommandBuilder, TextDisplayBuilder, TextInputBuilder, TextInputStyle, ThumbnailBuilder } from "discord.js";
 import { Effect, Schema } from "effect";
 
 const students = ALL_NPCS.filter((npc) => npc.kind === "student");
@@ -31,8 +32,14 @@ const commandDefinitions = [
   new SlashCommandBuilder().setName("sources").setDescription("Les sources du dernier cours"),
   new SlashCommandBuilder().setName("notes").setDescription("Les notes des élèves").addStringOption(studentOption),
   new SlashCommandBuilder().setName("bulletin").setDescription("Le bulletin de l'école et le tableau des menteurs"),
+  new SlashCommandBuilder().setName("classe").setDescription("La fiche de chaque élève et membre du personnel : rôle, mémoire, outils, notes"),
+  new SlashCommandBuilder().setName("reset").setDescription("Efface les données de l'école (propriétaire uniquement)"),
   new SlashCommandBuilder().setName("oublie-moi").setDescription("Efface ce que l'école sait de toi (réputation et contacts)"),
 ].map((command) => command.toJSON());
+
+const ROLE_LABELS = { teacher: "Professeur", student: "Élève", staff: "Personnel" } as const;
+// A message holds at most 40 components and a card takes 4, so the cards leave in batches:
+const CARDS_PER_MESSAGE = 8;
 
 const Judgement = Schema.Struct({ verdict: Schema.Literals(["correct", "partiel", "faux"]), comment: Schema.String });
 
@@ -105,6 +112,13 @@ export const commandsTrigger = Effect.gen(function* () {
         return yield* reply(interaction, paused ? "L'école est en pause." : "L'école rouvre ses portes.");
       }
 
+      // Wipe the school data (owner only, the /config settings and the pause flag are kept):
+      if (interaction.commandName === "reset") {
+        if (interaction.user.id !== OWNER_ID) return yield* reply(interaction, "Désolé, vous ne pouvez pas faire ça : seul le propriétaire peut remettre l'école à zéro.", true);
+        for (const table of RESETTABLE_TABLES) yield* db.run(`DELETE FROM ${table}`);
+        return yield* reply(interaction, "L'école est remise à zéro : cahiers, notes, réputation, sujets et compteurs sont effacés.", true);
+      }
+
       // Forget the person who asks:
       if (interaction.commandName === "oublie-moi") {
         yield* forgetUserData(interaction.user.id);
@@ -118,6 +132,35 @@ export const commandsTrigger = Effect.gen(function* () {
         if (last === undefined) return yield* reply(interaction, "Aucun cours n'a encore été donné.");
         const sources = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Schema.Struct({ title: Schema.String, url: Schema.String, accessedAt: Schema.String }))))(last.sources_json);
         return yield* reply(interaction, `**Sources du dernier cours (${last.topic_slug})**\n${sources.map((source) => `- ${source.title} : ${source.url} (consulté le ${source.accessedAt.slice(0, 10)})`).join("\n")}`);
+      }
+
+      // Show one card per character (Components V2: text on the left, the avatar of the bot on the right):
+      if (interaction.commandName === "classe") {
+        yield* tryDiscord(() => interaction.deferReply({ flags: "Ephemeral" }));
+        const cards: ContainerBuilder[] = [];
+        for (const npc of ALL_NPCS) {
+          const lines = [
+            `### ${npc.displayName}`,
+            `${ROLE_LABELS[npc.kind]} · mémoire : ${String(npc.memory ?? DEFAULT_MEMORY)} messages · crédulité : ${String(Math.round(npc.credulity * 100))} %`,
+            `Remarques spontanées : ${String(Math.round(npc.spontaneousRate * 100))} % toutes les ${String(npc.cooldownMinutes)} min minimum`,
+            `Outils : ${npc.tools.length === 0 ? "aucun" : npc.tools.map((tool) => tool.name).join(", ")}`,
+          ];
+          if (npc.kind === "student") {
+            const average = yield* studentAverage(npc.id);
+            const notes = yield* db.get<{ total: number }>("SELECT COUNT(*) AS total FROM knowledge WHERE npc_id = ?", npc.id);
+            lines.push(`Moyenne : ${average === null ? "non noté" : `${String(average)}/20`} · ${String(notes?.total ?? 0)} notes au cahier`);
+          }
+          const text = new TextDisplayBuilder().setContent(lines.join("\n"));
+          const avatar = npc.discordId === undefined ? undefined : yield* tryDiscord(() => interaction.client.users.fetch(npc.discordId!)).pipe(Effect.map((user) => user.displayAvatarURL({ size: 256 })), Effect.option);
+          const card = new ContainerBuilder();
+          cards.push(avatar === undefined || avatar._tag === "None" ? card.addTextDisplayComponents(text) : card.addSectionComponents(new SectionBuilder().addTextDisplayComponents(text).setThumbnailAccessory(new ThumbnailBuilder().setURL(avatar.value))));
+        }
+        for (let start = 0; start < cards.length; start += CARDS_PER_MESSAGE) {
+          const components = cards.slice(start, start + CARDS_PER_MESSAGE);
+          const flags = ["IsComponentsV2", "Ephemeral"] as const;
+          yield* tryDiscord(() => start === 0 ? interaction.editReply({ components, flags: ["IsComponentsV2"] }) : interaction.followUp({ components, flags }));
+        }
+        return;
       }
 
       // Show the notes of one student or of all of them:
