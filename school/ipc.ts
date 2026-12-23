@@ -23,7 +23,7 @@ export type Order = typeof Order.Type;
 export const NpcEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("ready"), npcId: Schema.String }),
   Schema.Struct({ type: Schema.Literal("reply"), id: Schema.String, ok: Schema.Boolean, data: Schema.optionalKey(Schema.String), error: Schema.optionalKey(Schema.String) }),
-  // A human asked the teacher for a course now:
-  Schema.Struct({ type: Schema.Literal("requestCourse") }),
+  // A human asked the teacher for a course now (the subject is whatever the human asked for, if anything):
+  Schema.Struct({ type: Schema.Literal("requestCourse"), subject: Schema.optionalKey(Schema.String) }),
 ]);
 export type NpcEvent = typeof NpcEvent.Type;

@@ -25,6 +25,15 @@ export const claimTopic = Effect.fn("claimTopic")(function* () {
   return undefined;
 });
 
+/** A course asked for by a human: a one-off topic, reserved at once */
+export const createRequestedTopic = Effect.fn("createRequestedTopic")(function* (subject: string) {
+  const db = yield* SchoolDb;
+  const now = yield* Clock.currentTimeMillis;
+  const topic: Topic = { slug: `demande-${String(now)}`, label: subject.charAt(0).toUpperCase() + subject.slice(1), category: "demande" };
+  yield* db.run("INSERT INTO topics (slug, label, category, status) VALUES (?, ?, ?, 'en_cours')", topic.slug, topic.label, topic.category);
+  return topic;
+});
+
 /** The course happens: the topic is used for good, with its session and sources */
 export const markTopicUsed = Effect.fn("markTopicUsed")(function* (slug: string, sessionId: number, sourcesJson: string) {
   const db = yield* SchoolDb;

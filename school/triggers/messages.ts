@@ -3,6 +3,7 @@ import type { Message } from "discord.js";
 import { tryDiscord } from "#core/discord.client";
 import { DiscordTyping } from "#core/discord.helper-typing";
 import { trigger } from "#core/trigger";
+import { parseCourseRequest, requestCourse } from "#school/course/request";
 import { COURSE_PARENT_CHANNEL_ID, GUILD_ID, schoolEnv } from "#school/env";
 import { AgentCharter, CharterSilenceError, decideReaction } from "#school/integrations/agent-charter";
 import { acceptProbability, closeQuestion, nextOpenQuestion, questionAnsweredBy, readFlag, rememberBelief, trustOf } from "#school/integrations/notebook.helper";
@@ -108,6 +109,19 @@ export const messagesTrigger = Effect.gen(function* () {
         if (open !== undefined && isExplicitAnswer({ repliesToQuestionMessage: byReply !== undefined, mentionsBot, inQuestionChannel: open.channel_id === message.channelId })) {
           return yield* handleAnswer(message, open, info);
         }
+      }
+
+      // A request for a course made to the teacher starts one (only one at a time), without asking the model:
+      const courseRequest = npc.kind === "teacher" ? parseCourseRequest(message.content) : undefined;
+      if (courseRequest !== undefined) {
+        const outcome = yield* requestCourse(courseRequest.subject);
+        const text = outcome === "started" ? `Très bien, je prépare un cours${courseRequest.subject === undefined ? "" : ` sur « ${courseRequest.subject} »`}. Je préviens la classe dès qu'il commence.` : "Un cours est déjà en préparation ou en cours, un peu de patience.";
+        return yield* charter.guard({
+          scopeId: info.scopeId,
+          inAgentsCategory: info.inAgentsCategory,
+          directReply: true,
+          send: tryDiscord(() => message.reply({ content: text, allowedMentions: { parse: [], repliedUser: false } })),
+        });
       }
 
       // Otherwise answer in character, with the recent conversation and the tools of this NPC:

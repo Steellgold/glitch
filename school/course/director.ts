@@ -16,7 +16,7 @@ import { openQuestion, readFlag } from "#school/integrations/notebook.helper";
 import { SchoolAi } from "#school/integrations/school-ai.client";
 import { readConfig } from "#school/integrations/school-config";
 import { SchoolDb } from "#school/integrations/school-db.client";
-import { claimTopic, markTopicUsed, releaseTopic, seedTopics, setTopicAside } from "#school/integrations/topics.helper";
+import { claimTopic, createRequestedTopic, markTopicUsed, releaseTopic, seedTopics, setTopicAside } from "#school/integrations/topics.helper";
 import { ALL_NPCS, schoolTeacher as teacher } from "#school/npcs/registry";
 import { Children } from "#school/supervisor/children";
 import { VoiceTts } from "#school/voice/voice-tts";
@@ -40,7 +40,7 @@ export const readingDelayMs = (text: string) => Math.min(45_000, Math.max(4_000,
 export const pickGuest = (staff: readonly NpcDefinition[], topic: Topic) => staff.find((member) => member.subjects.some((subject) => topic.category.includes(subject) || topic.label.toLowerCase().includes(subject)));
 
 /** Prepare and give one course: sources, script, slides, audio, thread, then the lesson turn by turn (startAt undefined: right now) */
-export const runCourse = Effect.fn("runCourse")(function* (startAt: number | undefined) {
+export const runCourse = Effect.fn("runCourse")(function* (startAt: number | undefined, requestedSubject?: string) {
   const children = yield* Children;
   const db = yield* SchoolDb;
   const ai = yield* SchoolAi;
@@ -60,8 +60,10 @@ export const runCourse = Effect.fn("runCourse")(function* (startAt: number | und
   // Draw topics until one has two reliable sources and a script that agrees with them (a rejected topic is set aside for good):
   const askers = (yield* Random.shuffle(onlineStudents)).slice(0, 2);
   let prepared: { topic: Topic; sources: Source[]; script: CourseScript } | undefined;
-  for (let attempt = 0; attempt < MAX_TOPIC_ATTEMPTS && prepared === undefined; attempt += 1) {
-    const topic = yield* claimTopic();
+  // A subject asked for by a human gets one try only, it never falls back on another topic:
+  const maxAttempts = requestedSubject === undefined ? MAX_TOPIC_ATTEMPTS : 1;
+  for (let attempt = 0; attempt < maxAttempts && prepared === undefined; attempt += 1) {
+    const topic = requestedSubject === undefined ? yield* claimTopic() : yield* createRequestedTopic(requestedSubject);
     if (topic === undefined) return yield* Effect.logWarning("Course skipped: no topic left, add some to the catalogue");
 
     const sources = yield* gatherSources(topic.label).pipe(Effect.catch((error) => Effect.as(Effect.logWarning(`Sources failed for ${topic.slug}: ${error.message}`), [])));
@@ -88,6 +90,9 @@ export const runCourse = Effect.fn("runCourse")(function* (startAt: number | und
       continue;
     }
     prepared = { topic, sources, script };
+  }
+  if (prepared === undefined && requestedSubject !== undefined) {
+    yield* children.request(teacher.id, { type: "say", channelId: parentChannelId, text: `Je n'ai pas pu préparer un cours sur « ${requestedSubject} » (pas assez de sources fiables). Proposez-moi un autre sujet.`, files: [], scopeIds: [`channel:${parentChannelId}`] }, ORDER_TIMEOUT_MS).pipe(Effect.ignore);
   }
   if (prepared === undefined) return yield* Effect.logWarning("Course skipped: no topic could be prepared");
   const { topic, sources, script } = prepared;
@@ -179,6 +184,12 @@ export const runCourse = Effect.fn("runCourse")(function* (startAt: number | und
     return yield* Effect.logWarning("Course skipped: no thread was created");
   }
   yield* markTopicUsed(topic.slug, sessionId, JSON.stringify(sources));
+  // A course asked for by a human starts at once: tell the class where it is:
+  if (startAt === undefined) {
+    yield* children.request(teacher.id, { type: "say", channelId: parentChannelId, text: `Un cours commence : **${topic.label}**. Rendez-vous dans le fil <#${threadId}>.`, files: [], scopeIds: [`channel:${parentChannelId}`] }, ORDER_TIMEOUT_MS).pipe(
+      Effect.catch((error) => Effect.logWarning(`Announcement not sent: ${error.message}`)),
+    );
+  }
   yield* db.run("UPDATE lesson_sessions SET status = 'running', thread_id = ?, voice_channel_id = ? WHERE id = ?", threadId, roomId ?? null, sessionId);
 
   // Everyone online joins the voice channel, one after the other:
@@ -262,6 +273,9 @@ export const runCourse = Effect.fn("runCourse")(function* (startAt: number | und
 export const courseLoop = Effect.gen(function* () {
   const children = yield* Children;
   yield* seedTopics();
+  // A course lock left by a stopped supervisor would block every course:
+  const db = yield* SchoolDb;
+  yield* db.run("DELETE FROM settings WHERE key = 'course_busy'");
   yield* Effect.forever(Effect.gen(function* () {
     // The planning is read at each course, so a change made with /config applies to the next one:
     const config = yield* readConfig();
@@ -272,9 +286,18 @@ export const courseLoop = Effect.gen(function* () {
 
     // Wake up ten minutes before the slot, or at once when a human asks for a course:
     const requested = yield* Effect.raceFirst(
-      Effect.sleep(Math.max(0, startAt - now - PREPARATION_MS)).pipe(Effect.as(false)),
-      Queue.take(children.courseRequests).pipe(Effect.as(true)),
+      Effect.sleep(Math.max(0, startAt - now - PREPARATION_MS)).pipe(Effect.as(undefined)),
+      Queue.take(children.courseRequests),
     );
-    yield* runCourse(requested ? undefined : startAt).pipe(Effect.catchCause((cause) => Effect.logError("Course failed:", cause)));
+
+    // A scheduled course takes the lock when its preparation starts (a human request took it already, in its command):
+    if (requested === undefined) {
+      const { changes } = yield* db.run("INSERT INTO settings (key, value) VALUES ('course_busy', '1') ON CONFLICT (key) DO NOTHING");
+      if (changes === 0) return yield* Effect.sleep("1 minute");
+    }
+    yield* runCourse(requested === undefined ? startAt : undefined, requested?.subject).pipe(
+      Effect.catchCause((cause) => Effect.logError("Course failed:", cause)),
+      Effect.ensuring(db.run("DELETE FROM settings WHERE key = 'course_busy'").pipe(Effect.ignore)),
+    );
   }));
 });

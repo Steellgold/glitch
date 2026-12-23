@@ -45,7 +45,7 @@ const SECTIONS = [
     title: "Les commandes",
     lines: [
       "`/classe` : la fiche de chaque personnage. `/principe` : ce message.",
-      "`/cours` et `/pause` : lancer un cours ou mettre l'école en pause (permission de gérer le serveur).",
+      "`/cours` et `/pause` : lancer un cours (au hasard ou sur un sujet) ou mettre l'école en pause (permission de gérer le serveur). Tout le monde peut aussi demander un cours au professeur en le mentionnant : « pourrais-je avoir un cours de géographie ? ».",
       "`/config` : régler l'école (seul le propriétaire valide). `/stats` : l'usage de l'IA. `/reset` : tout effacer (propriétaire).",
     ],
   },

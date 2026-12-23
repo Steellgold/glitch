@@ -2,6 +2,7 @@ import type { ConfigKey } from "#school/integrations/school-config";
 import type { ChatInputCommandInteraction } from "discord.js";
 import { tryDiscord } from "#core/discord.client";
 import { trigger } from "#core/trigger";
+import { cleanSubject, requestCourse } from "#school/course/request";
 import { OWNER_ID } from "#school/env";
 import { AgentCharter } from "#school/integrations/agent-charter";
 import { averageScore, forgetUserData, liarsBoard, readFlag, saveEvaluation, saveGrade, scoreFor, studentAverage, ungradedBeliefs, writeFlag } from "#school/integrations/notebook.helper";
@@ -23,7 +24,7 @@ const studentOption = (option: import("discord.js").SlashCommandStringOption) =>
   .addChoices(...students.map((student) => ({ name: student.displayName, value: student.id })));
 
 const commandDefinitions = [
-  new SlashCommandBuilder().setName("cours").setDescription("Demande au professeur de donner un cours maintenant").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+  new SlashCommandBuilder().setName("cours").setDescription("Demande au professeur de donner un cours maintenant").addStringOption((option) => option.setName("sujet").setDescription("Le sujet du cours (au hasard par défaut)").setMaxLength(60)).setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   new SlashCommandBuilder().setName("pause").setDescription("Met l'école en pause ou la rouvre (plus de cours ni de remarques spontanées)").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   new SlashCommandBuilder().setName("config").setDescription("Règle l'école")
     .addSubcommand((subcommand) => subcommand.setName("comportement").setDescription("Limite de messages, visites et alertes"))
@@ -100,8 +101,12 @@ export const commandsTrigger = Effect.gen(function* () {
       // Ask for a course now (needs the Manage Server permission):
       if (interaction.commandName === "cours") {
         if (interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild) !== true) return yield* reply(interaction, "Il faut la permission de gérer le serveur.", true);
-        yield* Effect.sync(() => process.send?.({ type: "requestCourse" }));
-        return yield* reply(interaction, "Le professeur prépare un cours : il sera annoncé dans quelques minutes.");
+        const asked = interaction.options.getString("sujet");
+        const subject = asked === null ? undefined : cleanSubject(asked);
+        const outcome = yield* requestCourse(subject);
+        if (outcome === "paused") return yield* reply(interaction, "L'école est en pause.", true);
+        if (outcome === "busy") return yield* reply(interaction, "Un cours est déjà en préparation ou en cours : attends qu'il soit fini.", true);
+        return yield* reply(interaction, `Le professeur prépare un cours${subject === undefined ? "" : ` sur « ${subject} »`} : un message dans le salon de la classe indiquera où il a lieu.`);
       }
 
       // Pause or reopen the school (needs the Manage Server permission):

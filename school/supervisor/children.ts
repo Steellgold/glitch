@@ -14,6 +14,9 @@ export class ChildError extends Schema.TaggedError<ChildError>()("ChildError", {
 /** An order without its id (the supervisor adds one) */
 export type OrderInput = Order extends infer O ? O extends { id: string } ? Omit<O, "id"> : never : never;
 
+/** A human request for a course, with the subject asked for if any */
+export type CourseRequest = { readonly subject?: string };
+
 /** The NPC processes: one child process per bot, each with its own token only */
 export class Children extends Context.Service<Children, {
   /** NPC ids whose process is connected to Discord and ready */
@@ -21,10 +24,10 @@ export class Children extends Context.Service<Children, {
   /** Send an order to one NPC and wait for its reply (undefined data when the order has none) */
   readonly request: (npcId: string, order: OrderInput, timeoutMs: number) => Effect.Effect<string | undefined, ChildError>;
   /** Fills each time a human asks for a course now */
-  readonly courseRequests: Queue.Queue<undefined>;
+  readonly courseRequests: Queue.Queue<CourseRequest>;
 }>()("discord-agent/school/Children") {
   public static readonly layer = Layer.effect(Children, Effect.gen(function* () {
-    const courseRequests = yield* Queue.unbounded<undefined>();
+    const courseRequests = yield* Queue.unbounded<CourseRequest>();
     const processes = new Map<string, ChildProcess>();
     const readyIds = new Set<string>();
     const pending = new Map<string, { npcId: string; resolve: (data: string | undefined) => void; reject: (error: Error) => void }>();
@@ -53,7 +56,7 @@ export class Children extends Context.Service<Children, {
           if (loaded === undefined) start(npc.id, process.env[npc.tokenEnv] ?? "");
           else loaded.send({ type: "go" });
         }
-        if (event.type === "requestCourse") Queue.offerUnsafe(courseRequests, undefined);
+        if (event.type === "requestCourse") Queue.offerUnsafe(courseRequests, event.subject === undefined ? {} : { subject: event.subject });
         if (event.type === "reply") {
           const waiting = pending.get(event.id);
           pending.delete(event.id);
