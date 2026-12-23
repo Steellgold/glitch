@@ -29,7 +29,7 @@ type GenerateInput = {
 };
 type Failure = SchoolAiError | SchoolAiBudgetError | SchoolDbError;
 
-const DEFAULT_MAX_OUTPUT_TOKENS = 200;
+const DEFAULT_MAX_OUTPUT_TOKENS = 400;
 // Cautious estimate of characters per token, to check the neuron budget before a call:
 const CHARS_PER_TOKEN_ESTIMATE = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;

@@ -120,7 +120,7 @@ export const messagesTrigger = Effect.gen(function* () {
         conversation: `${history === "" ? "" : `Conversation récente :\n${history}\n\n`}Tu réponds uniquement à ${name} (c'est cette personne qui vient d'écrire, ne le confonds pas avec les autres personnes de la conversation). Son message :\n${message.content.slice(0, 1000)}`,
         tools: npc.tools,
         // The teacher may write a longer answer (a short research), the others stay brief:
-        ...npc.kind === "teacher" ? { maxOutputTokens: 600 } : {},
+        ...npc.kind === "teacher" ? { maxOutputTokens: 1200 } : {},
       });
       const content = endOnSentence(result.text).slice(0, 2000);
       if (content === "") return;
