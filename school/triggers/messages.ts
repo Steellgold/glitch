@@ -3,7 +3,7 @@ import type { Message } from "discord.js";
 import { tryDiscord } from "#core/discord.client";
 import { DiscordTyping } from "#core/discord.helper-typing";
 import { trigger } from "#core/trigger";
-import { GUILD_ID, schoolEnv } from "#school/env";
+import { COURSE_PARENT_CHANNEL_ID, GUILD_ID, schoolEnv } from "#school/env";
 import { AgentCharter, CharterSilenceError, decideReaction } from "#school/integrations/agent-charter";
 import { acceptProbability, closeQuestion, nextOpenQuestion, questionAnsweredBy, readFlag, rememberBelief, trustOf } from "#school/integrations/notebook.helper";
 import { SchoolAi } from "#school/integrations/school-ai.client";
@@ -77,7 +77,8 @@ export const messagesTrigger = Effect.gen(function* () {
       if (info.excluded) return;
       const charter = yield* AgentCharter;
       yield* charter.onHumanMessage(info.scopeId);
-      if (info.inAgentsCategory) yield* (yield* ChannelActivity).note(message.channelId);
+      // Only the class channel counts as a lively place where students may speak up on their own:
+      if (message.channelId === COURSE_PARENT_CHANNEL_ID) yield* (yield* ChannelActivity).note(message.channelId);
 
       // Decide whether the message addresses this bot: an explicit mention, or a direct reply to one of its messages:
       const botId = message.client.user.id;

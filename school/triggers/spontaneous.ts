@@ -45,7 +45,7 @@ const pleadUntilAnswered = Effect.fn("pleadUntilAnswered")(function* (questionId
   }
 });
 
-/** Every minute, an NPC may speak up in a lively channel of the AGENTS category (never elsewhere, never to a bot) */
+/** Every minute, an NPC may speak up in the class channel when it is lively (never elsewhere, never to a bot) */
 export const spontaneousTrigger = Effect.gen(function* () {
   const npc = yield* CurrentNpc;
   let lastSpokeAt = 0;
