@@ -100,7 +100,8 @@ Discord command names and responses stay in French.
 
 - Cloudflare Workers AI first, daily cap `/config ia` (7000 default): `llama-3.1-8b-instruct-fp8-fast`, then `glm-4.7-flash`.
 - Vercel AI Gateway fallback: `SCHOOL_GATEWAY_API_KEY`, model `SCHOOL_AI_MODEL` (default `deepseek/deepseek-v4.1-flash-1214`).
-- Course script: structured JSON through the gateway, max 16000 output tokens, timeout 180 seconds. Other calls: 60 seconds.
+- NPC replies and short JSON calls use `reasoning: "none"` so the model answers without exposing its reasoning.
+- Course script: reasoning enabled, structured JSON through the gateway, max 16000 output tokens, timeout 180 seconds. Other calls: 60 seconds.
 - Normal call budget: 4 tool steps max; 600 output tokens default, 400 for replies, 1200 for teacher replies.
 - Prompts and tool descriptions are English. Output language is controlled by `outputLanguage` and `respondIn()`; French by default.
 - About 150 neurons per course, 750–1500 per day at default pace. Slides are local.

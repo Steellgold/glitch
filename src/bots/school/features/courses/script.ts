@@ -12,12 +12,29 @@ export const CourseScript = Schema.Struct({
   parts: Schema.Tuple([Schema.String, Schema.String, Schema.String]),
   conclusion: Schema.String,
   homework: Schema.String,
-  slides: Schema.Array(Schema.Struct({ title: Schema.String, bullets: Schema.Array(Schema.String), illustration: Schema.optionalKey(Schema.Boolean) })),
+  slides: Schema.Array(
+    Schema.Struct({
+      title: Schema.String,
+      bullets: Schema.Array(Schema.String),
+      illustration: Schema.optionalKey(Schema.Boolean)
+    })
+  ),
   questions: Schema.Tuple([
-    Schema.Struct({ studentId: Schema.String, question: Schema.String, teacherAnswer: Schema.String, referenceAnswer: Schema.String }),
-    Schema.Struct({ studentId: Schema.String, question: Schema.String, teacherAnswer: Schema.String, referenceAnswer: Schema.String }),
-  ]),
+    Schema.Struct({
+      studentId: Schema.String,
+      question: Schema.String,
+      teacherAnswer: Schema.String,
+      referenceAnswer: Schema.String
+    }),
+    Schema.Struct({
+      studentId: Schema.String,
+      question: Schema.String,
+      teacherAnswer: Schema.String,
+      referenceAnswer: Schema.String
+    })
+  ])
 });
+
 export type CourseScript = typeof CourseScript.Type;
 
 /** One speech of the course: a message in the thread and, with voice, a clip */
@@ -51,21 +68,35 @@ export const buildTurns = (script: CourseScript, teacherId: string, sourcesText:
     first.teacherAnswer,
     script.parts[1],
     second.teacherAnswer,
-    `${script.parts[2]}\n\n${script.conclusion}\n\n**Devoir :** ${script.homework}`,
+    `${script.parts[2]}\n\n${script.conclusion}\n\n**Devoir :** ${script.homework}`
   ];
   // One slide per teacher turn, in order, as many as the script holds:
   const withSlide = (index: number) => (index < script.slides.length ? index : undefined);
-  const [intro, part1, answer1, part2, answer2, part3] = teacherTurns.map((text, index) => ({ speakerId: teacherId, text, slide: withSlide(index) }));
+  const [intro, part1, answer1, part2, answer2, part3] = teacherTurns.map((text, index) => ({
+    speakerId: teacherId,
+    text,
+    slide: withSlide(index)
+  }));
+
   if (intro === undefined || part1 === undefined || answer1 === undefined || part2 === undefined || answer2 === undefined || part3 === undefined) return [];
+
   return [
     intro,
     part1,
-    { speakerId: first.studentId, text: first.question, slide: undefined },
+    {
+      speakerId: first.studentId,
+      text: first.question,
+      slide: undefined
+    },
     answer1,
     part2,
-    { speakerId: second.studentId, text: second.question, slide: undefined },
+    {
+      speakerId: second.studentId,
+      text: second.question,
+      slide: undefined
+    },
     answer2,
-    part3,
+    part3
   ];
 };
 
@@ -111,5 +142,15 @@ Reply format: a single JSON object with exactly these keys ("studentId" is the e
     { "studentId": "id of another student", "question": "…", "teacherAnswer": "…", "referenceAnswer": "…" }
   ]
 }`;
-  return yield* ai.generateJson({ npcId: input.teacher.id, instructions, conversation: sourcesText, maxOutputTokens: 16000, timeoutMs: COURSE_SCRIPT_TIMEOUT_MS, gatewayOnly: true, outputLanguage: input.language, schema: CourseScript });
+  return yield* ai.generateJson({
+    npcId: input.teacher.id,
+    instructions,
+    conversation: sourcesText,
+    maxOutputTokens: 16000,
+    timeoutMs: COURSE_SCRIPT_TIMEOUT_MS,
+    gatewayOnly: true,
+    enableReasoning: true,
+    outputLanguage: input.language,
+    schema: CourseScript
+  });
 });
