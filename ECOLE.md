@@ -98,7 +98,7 @@ Personnel facultatif, actif seulement si le jeton existe : Proviseur, Secrétair
 ## IA et coûts
 
 1. **Cloudflare Workers AI d'abord** (même compte que Glitch), plafond de neurones par jour (`/config ia`, 7000 par défaut sur 10 000 gratuits).
-2. **Vercel AI Gateway ensuite** si Cloudflare manque, est épuisé ou échoue (`AI_GATEWAY_API_KEY`, modèle `SCHOOL_AI_MODEL`).
+2. **Vercel AI Gateway ensuite** si Cloudflare manque, est épuisé ou échoue (`AI_GATEWAY_API_KEY`, modèle `SCHOOL_AI_MODEL`, par défaut `mistral/mistral-small`, environ 0,15 $ en entrée et 0,60 $ en sortie par million de tokens). Il écrit aussi le script de chaque cours en sortie structurée : il faut un modèle qui ne « réfléchit » pas (un modèle à réflexion comme `deepseek/deepseek-v4-flash` dépense sa limite de tokens à réfléchir et coupe le JSON).
 
 Un cours coûte environ 150 neurones, soit 750 à 1 500 par jour au rythme par défaut. Les diapositives sont dessinées en local (0 neurone).
 
