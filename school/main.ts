@@ -1,0 +1,77 @@
+import { NodeRuntime } from "@effect/platform-node";
+import { DiscordClient, tryDiscord } from "#core/discord.client";
+import { DiscordTyping } from "#core/discord.helper-typing";
+import { loggerLayer } from "#core/logger";
+import { trigger, Triggers } from "#core/trigger";
+import { npcEnv, schoolEnv } from "#school/env";
+import { AgentCharter } from "#school/integrations/agent-charter";
+import { SchoolAi } from "#school/integrations/school-ai.client";
+import { SchoolDb } from "#school/integrations/school-db.client";
+import { ChannelActivity, CurrentNpc } from "#school/runtime/npc";
+import { commandsTrigger } from "#school/triggers/commands";
+import { messagesTrigger } from "#school/triggers/messages";
+import { ordersTrigger, verifyCourseChannel } from "#school/triggers/orders";
+import { spontaneousTrigger } from "#school/triggers/spontaneous";
+import { VoicePlayer } from "#school/voice/voice-player";
+import { VoiceTts } from "#school/voice/voice-tts";
+import { GatewayIntentBits } from "discord.js";
+import { Cause, Config, Effect, Layer, Redacted } from "effect";
+
+// Uncaught exception handler (outside any Effect fiber):
+process.on("uncaughtException", (error, origin) => {
+  Effect.runSync(Effect.logError(`Process Exception: ${origin}`, error).pipe(Effect.provide(loggerLayer)));
+  process.exit(1);
+});
+
+// One process runs one NPC: the supervisor chose it and gave this process its own token only:
+const main = Effect.gen(function* () {
+  const npc = yield* CurrentNpc;
+
+  // Register every trigger before connecting, so no startup event is missed:
+  yield* messagesTrigger;
+  yield* spontaneousTrigger;
+  yield* ordersTrigger;
+  if (npc.kind === "teacher") yield* commandsTrigger;
+
+  // Tell the supervisor when connected, and let the teacher check the course channel (nothing is written):
+  yield* trigger.discordEvent({
+    eventName: "clientReady",
+    handler: () => Effect.gen(function* () {
+      yield* Effect.logInfo(`${npc.displayName} is ready`);
+      yield* Effect.sync(() => process.send?.({ type: "ready", npcId: npc.id }));
+      if (npc.kind !== "teacher") return;
+      yield* verifyCourseChannel().pipe(
+        Effect.tap(() => Effect.logInfo("Course channel verified: threads are allowed")),
+        Effect.catch((error) => Effect.logWarning(`No course will be given: ${error.message || String("reason" in error ? error.reason : error)}`)),
+      );
+    }),
+  });
+
+  // Connect to Discord:
+  const token = yield* npcEnv.SCHOOL_NPC_TOKEN;
+  const client = yield* DiscordClient;
+  yield* tryDiscord(() => client.login(Redacted.value(token)));
+
+  // Run until SIGTERM or SIGINT, then stop listening before the layers drain and close:
+  return yield* Effect.never;
+});
+
+// Build the clients first so they are released last, after the running tasks finish:
+const clientsLayer = Layer.mergeAll(
+  DiscordClient.layerWith([GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates]),
+  SchoolDb.layer,
+  ChannelActivity.layer,
+  CurrentNpc.layer,
+  VoiceTts.layer,
+  VoicePlayer.layer,
+);
+const servicesLayer = Layer.mergeAll(DiscordTyping.layer, AgentCharter.layer, SchoolAi.layer).pipe(Layer.provideMerge(clientsLayer));
+const appLayer = Triggers.layer.pipe(Layer.provideMerge(servicesLayer));
+
+// Validate the whole configuration before building the services, and log fatal failures with the application logger:
+Config.all({ ...schoolEnv, ...npcEnv }).pipe(
+  Effect.andThen(main.pipe(Effect.scoped, Effect.provide(appLayer))),
+  Effect.tapCause((cause) => Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError("School bot stopped after a failure:", cause)),
+  Effect.provide(loggerLayer),
+  NodeRuntime.runMain({ disableErrorReporting: true }),
+);
