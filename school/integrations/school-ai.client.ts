@@ -29,11 +29,10 @@ type GenerateInput = {
 type Failure = SchoolAiError | SchoolAiBudgetError | SchoolDbError;
 
 // Cloudflare models of the school, tried in this order and priced in neurons per token (Workers AI pricing page, update both together).
-// Plain instruct models first: gemma-4 and glm-4.7-flash are reasoning models, they think before answering, which makes them slow, makes them time out and eats the output limit, so only gemma-4 stays, last. Mistral writes the best French, the cheap Llama 8B takes over when the day budget no longer covers a Mistral call:
+// The plain, cheap and fast Llama first; glm-4.7-flash is a reasoning model (it thinks before answering, so it can be slow), so it only takes over when the Llama fails:
 const SCHOOL_MODELS = [
-  { id: "@cf/mistralai/mistral-small-3.1-24b-instruct", neuronsPerInputToken: 31_876 / 1_000_000, neuronsPerOutputToken: 50_488 / 1_000_000 },
   { id: "@cf/meta/llama-3.1-8b-instruct-fp8-fast", neuronsPerInputToken: 4119 / 1_000_000, neuronsPerOutputToken: 34_868 / 1_000_000 },
-  { id: "@cf/google/gemma-4-26b-a4b-it", neuronsPerInputToken: 9091 / 1_000_000, neuronsPerOutputToken: 27_273 / 1_000_000 },
+  { id: "@cf/zai-org/glm-4.7-flash", neuronsPerInputToken: 5500 / 1_000_000, neuronsPerOutputToken: 36_400 / 1_000_000 },
 ] as const;
 const DEFAULT_MAX_OUTPUT_TOKENS = 400;
 // Cautious estimate of characters per token, to check the neuron budget before a call:
