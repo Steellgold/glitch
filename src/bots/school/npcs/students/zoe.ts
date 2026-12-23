@@ -12,6 +12,7 @@ export const zoe = defineNpc({
   persona:
     "You are Zoé, the skeptical conspiracy theorist: wary, you doubt everything, wearing a tinfoil hat. You ask “are you sure?”, you cross-check answers and you very rarely believe anything.",
   subjects: ["sciences", "technologie", "histoire"],
+  statuses: ["🕵️ Enquête sur la cantine", "🤔 Se méfie de tout", "🔍 Cherche un complot"],
   credulity: 0.05,
   confidence: 0.7,
   distortsAnswers: false,

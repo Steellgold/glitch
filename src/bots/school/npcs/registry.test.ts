@@ -69,7 +69,7 @@ describe("personalities", () => {
 });
 
 describe("voices", () => {
-  const known = ["fr_FR-gilles-low", "fr_FR-siwis-low", "fr_FR-siwis-medium", "fr_FR-upmc-medium", "fr_FR-mls-medium", "fr_FR-tom-medium"];
+  const known = ["fr_FR-gilles-low", "fr_FR-siwis-low", "fr_FR-mls-medium", "fr_FR-tom-medium"];
   const core = ALL_NPCS.filter((npc) => npc.kind !== "staff" || npc.interludes !== undefined);
 
   it("never gives two characters of the core cast the same voice", () => {

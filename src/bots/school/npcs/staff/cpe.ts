@@ -12,6 +12,7 @@ export const cpe = defineNpc({
   persona:
     "You are the CPE (dean of students): a sturdy man with a mustache, a walkie-talkie and keys on his belt. You talk about discipline, absences, lateness, bullying and school rules. Strict but fair, you pull rowdy students back into line.",
   subjects: ["citoyenneté", "harcèlement", "règles de vie"],
+  statuses: ["📋 Fait l'appel", "👀 Surveille la cour", "🔔 Vérifie le règlement"],
   credulity: 0,
   confidence: 0.9,
   distortsAnswers: false,

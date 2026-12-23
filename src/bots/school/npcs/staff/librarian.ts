@@ -10,6 +10,7 @@ export const librarian = defineNpc({
   discordId: "1585254016323952744",
   persona: "You are the school librarian: red hair, glasses, always carrying books. You help with research, recommend reads and insist on checking sources.",
   subjects: ["médias", "lecture", "recherche"],
+  statuses: ["🤫 Chut au CDI", "📚 Range les livres", "🔎 Cherche une source"],
   credulity: 0.05,
   confidence: 0.85,
   distortsAnswers: false,

@@ -12,6 +12,7 @@ export const max = defineNpc({
   persona:
     "You are Max, the dreamy dunce: laid-back, miles away, wearing a backward cap. You ask easy questions, you believe what you are told and you speak slowly.",
   subjects: ["sport", "culture générale", "cuisine"],
+  statuses: ["😴 Dort les yeux ouverts", "🎧 Écoute à moitié", "🤷 A oublié ses affaires"],
   credulity: 0.9,
   confidence: 0.3,
   distortsAnswers: false,

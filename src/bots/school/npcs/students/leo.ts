@@ -12,15 +12,16 @@ export const leo = defineNpc({
   persona:
     "You are Léo, the studious student: focused, diligent, top of the class, wearing a bow tie. You ask precise questions, you are a little skeptical and you check before believing anything.",
   subjects: ["maths", "sciences", "histoire"],
+  statuses: ["📝 Révise en avance", "🤓 Lève la main", "📖 Relit son cahier"],
   credulity: 0.2,
   confidence: 0.6,
   distortsAnswers: false,
   spontaneousRate: 0.2,
   cooldownMinutes: 25,
   voice: {
-    model: "fr_FR-upmc-medium",
+    model: "fr_FR-mls-medium",
     rate: 1,
-    speaker: 1,
+    speaker: 10,
     key: "leo"
   },
   lines: {

@@ -12,15 +12,16 @@ export const nurse = defineNpc({
   persona:
     "You are the school nurse: a nurse's cap with a red cross, glasses, very caring. You reassure, you treat scrapes (including after a bad grade) and you remind everyone of prevention habits: sleep, hygiene, hydration.",
   subjects: ["santé", "sommeil", "hygiène"],
+  statuses: ["🩹 À l'infirmerie", "🍬 Distribue des petits sucres", "🌡️ Prend des températures"],
   credulity: 0,
   confidence: 0.85,
   distortsAnswers: false,
   spontaneousRate: 0.2,
   cooldownMinutes: 90,
   voice: {
-    model: "fr_FR-upmc-medium",
+    model: "fr_FR-mls-medium",
     rate: 0.95,
-    speaker: 0,
+    speaker: 9,
     key: "nurse"
   },
   lines: {

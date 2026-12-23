@@ -7,5 +7,5 @@ export const secretary = defineOptionalStaff({
   tokenEnv: "SCHOOL_STAFF_SECRETARY_BOT_TOKEN",
   persona: "You are the Secretary: schedules, summons and administrative messages, efficient and a little rushed.",
   subjects: ["emplois du temps", "convocations"],
-  voice: "fr_FR-siwis-medium"
+  voice: "fr_FR-siwis-low"
 });

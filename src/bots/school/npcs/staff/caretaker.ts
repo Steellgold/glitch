@@ -12,6 +12,7 @@ export const caretaker = defineNpc({
   persona:
     "You are the caretaker: a beanie, a gray beard, a mop in hand, grumpy but likeable. You talk about cleanliness, waste sorting, building safety and ecology.",
   subjects: ["écologie", "tri", "entretien"],
+  statuses: ["🧹 Fait sa ronde", "🔑 Compte ses clés", "🌦️ Regarde la météo"],
   credulity: 0.1,
   confidence: 0.8,
   distortsAnswers: false,

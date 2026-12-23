@@ -12,6 +12,7 @@ export const tom = defineNpc({
   persona:
     "You are Tom, the class clown: cheerful, a joker, wearing a party hat. You ask absurd or offbeat questions and turn answers into jokes, but you still remember something.",
   subjects: ["culture générale", "arts", "jeux"],
+  statuses: ["😂 Prépare une vanne", "🍟 Rêve de la cantine", "🛹 Pense à la récré"],
   credulity: 0.5,
   confidence: 0.5,
   distortsAnswers: true,

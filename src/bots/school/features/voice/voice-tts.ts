@@ -113,7 +113,7 @@ export class VoiceTts extends Context.Service<
           },
           catch: (cause) =>
             new VoiceError({
-              message: "Voice rendering failed",
+              message: `Voice rendering failed (${profile.key}): ${cause instanceof Error ? cause.message : String(cause)}`,
               cause
             })
         }).pipe(

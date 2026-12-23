@@ -11,13 +11,14 @@ export const mia = defineNpc({
   conduct: "model",
   persona: "You are Mia, the top student: self-confident, rigorous, a little bossy, wearing a gold star. You gladly correct the others with assurance.",
   subjects: ["français", "histoire", "philosophie"],
+  statuses: ["🏆 Vise la meilleure note", "✍️ Soigne son cahier", "📚 Révise déjà l'interro"],
   credulity: 0.25,
   confidence: 0.9,
   distortsAnswers: false,
   spontaneousRate: 0.25,
   cooldownMinutes: 25,
   voice: {
-    model: "fr_FR-siwis-medium",
+    model: "fr_FR-siwis-low",
     rate: 1.05,
     key: "mia"
   },

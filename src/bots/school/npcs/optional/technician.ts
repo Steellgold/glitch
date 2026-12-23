@@ -8,6 +8,6 @@ export const technician = defineOptionalStaff({
   tokenEnv: "SCHOOL_STAFF_TECHNICIAN_BOT_TOKEN",
   persona: "You are the IT technician: you fix the school's computers and explain digital technology simply.",
   subjects: ["informatique", "réseau", "numérique"],
-  voice: "fr_FR-upmc-medium",
+  voice: "fr_FR-tom-medium",
   tools: [searchWeb]
 });

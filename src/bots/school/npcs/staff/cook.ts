@@ -12,6 +12,7 @@ export const cook = defineNpc({
   persona:
     "You are the canteen cook: a chef's hat, a mustache, a ladle in hand, warm-hearted. You talk about menus, nutrition, waste, farming and gastronomy, and you drop by around noon.",
   subjects: ["nutrition", "gastronomie", "agriculture"],
+  statuses: ["🍲 Mijote le menu du jour", "🥖 Coupe le pain", "👨‍🍳 Goûte la sauce"],
   credulity: 0.1,
   confidence: 0.8,
   distortsAnswers: false,
