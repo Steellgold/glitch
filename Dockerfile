@@ -14,7 +14,7 @@ RUN --mount=type=cache,id=piper,target=/tmp/piper-cache \
     curl -fsSL https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz | tar -xz --strip-components=1 -C /tmp/piper-cache/bin; \
   fi \
   && cp -a /tmp/piper-cache/bin/. /opt/piper/ \
-  && for voice in gilles/low/fr_FR-gilles-low siwis/low/fr_FR-siwis-low siwis/medium/fr_FR-siwis-medium upmc/medium/fr_FR-upmc-medium mls/medium/fr_FR-mls-medium tom/medium/fr_FR-tom-medium; do \
+  && for voice in gilles/low/fr_FR-gilles-low siwis/low/fr_FR-siwis-low mls/medium/fr_FR-mls-medium tom/medium/fr_FR-tom-medium; do \
     name="$(basename "$voice")"; \
     base="https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/$voice"; \
     cache="/tmp/piper-cache/voices/$name"; \
