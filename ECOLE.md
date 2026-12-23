@@ -15,7 +15,7 @@ L'École est un groupe de bots Discord qui jouent une école : un professeur, ci
 
 1. `BOTS` lance le superviseur (`school/supervisor.ts`). Il ouvre la base, charge environ 110 sujets de cours et démarre **d'abord le professeur** (bot principal). Les autres personnages démarrent quand le professeur est prêt. Si le professeur s'arrête, tous les autres sont arrêtés et ne repartent que quand il est de nouveau prêt. Sans jeton de professeur, rien ne démarre.
 2. Un cours a lieu selon le planning (`/config planning`, par défaut toutes les 3 h environ, de 9 h à 17 h, heure de Paris), ou tout de suite avec `/cours`. Un seul cours à la fois (verrou `course_busy` dans la base). Tout le monde peut aussi demander un cours au professeur en le mentionnant : « pourrais-je avoir un cours de géographie ? ». Le professeur prépare le cours puis annonce le fil dans le salon de la classe ; si le sujet n'a pas assez de sources, il le dit.
-3. **10 minutes avant** : le script du cours est écrit par l'IA à partir de sources Wikipédia, les diapositives sont dessinées localement et les voix sont synthétisées avec Piper.
+3. **10 minutes avant** : le script du cours est écrit par l'IA à partir de sources trouvées sur le web avec Exa, les diapositives sont dessinées localement et les voix sont synthétisées avec Piper.
 4. **5 minutes avant** : annonce dans le salon de classe (sans mention), avec le lieu du rendez-vous. Le professeur rejoint le salon vocal et en règle le statut sur `Cours : <sujet>`. Des élèves sérieux arrivent en avance et discutent avec lui.
 5. **Le cours** : un fil `Session du <date> : <sujet>` est créé dans le salon de classe. 8 tours de parole avec diapositives et voix. Des retardataires arrivent après l'introduction et le professeur les reprend. Une visite d'un membre du personnel ou une alerte (incendie, séisme, intrusion...) peut survenir (70 % des cours).
 6. À la fin : le statut du salon vocal est effacé et les bots quittent le vocal. Pendant et après, les élèves peuvent réagir spontanément et le professeur peut interroger (`/interro`).
@@ -50,7 +50,7 @@ La valeur est le champ `memory` de `school/npcs/personalities.ts`.
 ## Personnages
 
 ### Le Professeur
-Méthodique, ironique, il reprend les élèves sans les humilier. Donne les cours, corrige les interrogations. Outils : `recentLessons` (cours déjà donnés, un sujet n'est jamais enseigné deux fois) et `searchWeb` (recherche Wikipédia en français, il peut rédiger une courte recherche, réponse jusqu'à 600 tokens). Il porte aussi les commandes de l'école et `/stats`.
+Méthodique, ironique, il reprend les élèves sans les humilier. Donne les cours, corrige les interrogations. Outils : `recentLessons` (cours déjà donnés, un sujet n'est jamais enseigné deux fois) et `searchWeb` (recherche web avec Exa, jusqu'à 3 recherches par réponse, réponse jusqu'à 600 tokens). Il porte aussi les commandes de l'école et `/stats`.
 
 ### Les élèves
 Ils ont un cahier (`recallNotebook`) où ils notent ce qu'on leur apprend. Plus un élève est crédule, plus il retient les faussetés.
@@ -72,7 +72,7 @@ Chaque personnage a au moins une spécificité utilisable quand on le mentionne.
 | --- | --- | --- |
 | CPE | Ordre et vie scolaire | `schoolClock` (date et heure à l'école), `ruleReminder` (rappel du règlement). Visites sur les retards, le carnet, les couloirs. |
 | Infirmière | Santé, prévention | `healthTip` (conseil santé). Propose toujours « Tu veux un petit sucre ? » à qui se plaint. |
-| Documentaliste | CDI, sources | `searchWeb` (recherche Wikipédia), `searchWikipedia` (lire un article précis). Réclame les livres non rendus. |
+| Documentaliste | CDI, sources | `searchWeb` (recherche web avec Exa). Réclame les livres non rendus. |
 | Cantinier | Cantine, nutrition | `findRecipe` (recettes de cuisine, nom du plat en anglais), `todaysMenu` (menu du jour). |
 | Agent d'entretien | Propreté, tri, locaux | `weather` (météo d'une ville), `sortingGuide` (dans quelle poubelle jeter un objet). Râle volontiers. |
 | Technicien | Informatique (jeton requis) | `searchWeb`. |

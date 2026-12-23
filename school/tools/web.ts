@@ -1,4 +1,5 @@
 import { isTransientFailure, retryTransient } from "#core/retry";
+import { searchExa } from "#school/integrations/exa.client";
 import { defineTool } from "#school/sdk/npc";
 import { Effect, Schema } from "effect";
 
@@ -22,26 +23,17 @@ const getJson = (url: string) => Effect.tryPromise({
   retryTransient,
 );
 
-const WikiSearch = Schema.Struct({
-  query: Schema.Struct({
-    pages: Schema.optionalKey(Schema.Record(Schema.String, Schema.Struct({ title: Schema.String, index: Schema.optionalKey(Schema.Number), extract: Schema.optionalKey(Schema.String) }))),
-  }),
-});
-
-/** Search Wikipedia (the free, sourced part of the web) and return the beginning of the best articles with their links */
+/** Search the web with Exa and return the best passages of the best pages with their links (the model may call it up to three times) */
 export const searchWeb = defineTool({
   name: "searchWeb",
-  description: "Cherche un sujet sur Wikipédia en français et rend le début des meilleurs articles avec leurs liens. À utiliser pour une recherche, un exposé ou vérifier une information.",
+  description: "Cherche sur le web (en français de préférence) et rend les meilleurs passages des meilleures pages avec leurs liens. À utiliser pour une recherche, un exposé ou vérifier une information. Tu peux chercher jusqu'à 3 fois avec des mots différents.",
   parameters: Schema.Struct({ query: Schema.String }),
   execute: ({ query }) => Effect.gen(function* () {
-    const parameters = new URLSearchParams({ action: "query", format: "json", generator: "search", gsrsearch: query.slice(0, 200), gsrlimit: "3", prop: "extracts", exintro: "1", explaintext: "1", exchars: "900", redirects: "1" });
-    const json = yield* getJson(`https://fr.wikipedia.org/w/api.php?${parameters.toString()}`);
-    const decoded = yield* Schema.decodeUnknownEffect(WikiSearch)(json);
-    const pages = Object.values(decoded.query.pages ?? {}).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-    if (pages.length === 0) return "Aucun article trouvé.";
-    const text = pages.map((page) => `${page.title} (https://fr.wikipedia.org/wiki/${encodeURIComponent(page.title.replaceAll(" ", "_"))}) :\n${page.extract ?? ""}`).join("\n\n");
+    const results = yield* searchExa(query.slice(0, 200), 3, { highlights: { maxCharacters: 700 } });
+    if (results.length === 0) return "Aucun résultat.";
+    const text = results.map((result) => `${result.title ?? result.url} (${result.url}${result.publishedDate === undefined || result.publishedDate === null ? "" : `, ${result.publishedDate.slice(0, 10)}`}) :\n${(result.highlights ?? []).join(" ")}`).join("\n\n");
     return text.slice(0, MAX_TOOL_CHARS);
-  }),
+  }).pipe(Effect.catchTag("ExaError", () => Effect.succeed("La recherche web ne marche pas pour le moment."))),
 });
 
 const Meals = Schema.Struct({ meals: Schema.NullOr(Schema.Array(Schema.Record(Schema.String, Schema.NullOr(Schema.String)))) });

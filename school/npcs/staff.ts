@@ -1,4 +1,3 @@
-import { wikipediaExtract } from "#school/course/sources";
 import { defineNpc, defineTool } from "#school/sdk/npc";
 import { pickRandom } from "#school/tools/shared";
 import { findRecipe, schoolClock, searchWeb, weather } from "#school/tools/web";
@@ -67,12 +66,7 @@ export const librarian = defineNpc({
   cooldownMinutes: 90,
   voice: { model: "fr_FR-mls-medium", rate: 1, speaker: 4, key: "documentaliste" },
   lines: noLines,
-  tools: [searchWeb, defineTool({
-    name: "searchWikipedia",
-    description: "Lit le début d'un article Wikipédia en français pour vérifier une information.",
-    parameters: Schema.Struct({ title: Schema.String }),
-    execute: ({ title }) => wikipediaExtract(title).pipe(Effect.map((source) => source === undefined ? "Aucun article trouvé." : `${source.title} (${source.url}, lu le ${source.accessedAt}) :\n${source.text}`)),
-  })],
+  tools: [searchWeb],
 });
 
 /** The canteen cook: menus, nutrition, food waste */

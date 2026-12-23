@@ -33,6 +33,8 @@ export const schoolEnv = {
   CLOUDFLARE_ACCOUNT_ID: Config.String("CLOUDFLARE_ACCOUNT_ID").pipe(Config.option),
   CLOUDFLARE_API_TOKEN: Config.Redacted("CLOUDFLARE_API_TOKEN").pipe(Config.option),
   AI_GATEWAY_API_KEY: Config.Redacted("AI_GATEWAY_API_KEY").pipe(Config.option),
+  // Web search of the courses and of the searchWeb tool (Exa); without it a course has no sources:
+  EXA_API_KEY: Config.Redacted("EXA_API_KEY").pipe(Config.option),
   SCHOOL_AI_MODEL: Config.String("SCHOOL_AI_MODEL").pipe(Config.withDefault("deepseek/deepseek-v4.1-flash-1214")),
   // Statistics of the AI requests (read by the /stats command of the teacher):
   SCHOOL_STATS_DB_PATH: Config.String("SCHOOL_STATS_DB_PATH").pipe(Config.withDefault("data/school-stats.sqlite")),
