@@ -25,8 +25,8 @@ type GenerateInput = {
   tools?: readonly NpcTool[];
   /** Longest reply the model may write (a few sentences by default) */
   maxOutputTokens?: number;
-  /** Index of the first Cloudflare model to try (skips the lighter ones, for long or structured replies) */
-  startModel?: number;
+  /** Skip Cloudflare and use the AI Gateway (a second try after a reply that was not usable) */
+  gatewayOnly?: boolean;
 };
 type Failure = SchoolAiError | SchoolAiBudgetError | SchoolDbError;
 
@@ -129,7 +129,7 @@ export class SchoolAi extends Context.Service<SchoolAi, {
 
       let lastError: SchoolAiError | undefined;
       let budgetError: SchoolAiBudgetError | undefined;
-      for (const model of SCHOOL_MODELS.slice(input.startModel ?? 0)) {
+      for (const model of SCHOOL_MODELS) {
         // Stop when the neurons of the day (counted by every school process in the statistics) would pass the cap:
         const startedAt = yield* Clock.currentTimeMillis;
         const spent = yield* stats.neuronsSince(startedAt - (startedAt % DAY_MS)).pipe(Effect.catch(() => Effect.succeed(0)));
@@ -255,7 +255,7 @@ export class SchoolAi extends Context.Service<SchoolAi, {
       yield* takeBudget(input.npcId);
 
       // Cloudflare first, then the gateway when Cloudflare is missing, spent or failing:
-      if (cloudflareReady) {
+      if (cloudflareReady && input.gatewayOnly !== true) {
         const cloudflare = yield* Effect.result(viaCloudflare(input));
         if (cloudflare._tag === "Success") return cleanLabel(input.npcId, cloudflare.success);
         if (gatewayModel === undefined) return yield* cloudflare.failure;
@@ -265,15 +265,16 @@ export class SchoolAi extends Context.Service<SchoolAi, {
     });
 
     const generateJson = Effect.fn("SchoolAi.generateJson")(function* <S extends Schema.Constraint>(input: Omit<GenerateInput, "tools"> & { schema: S }) {
-      // A reply that is not the expected JSON is asked again from the next model (the light Llama writes broken JSON now and then):
-      const tryFrom = Effect.fn("SchoolAi.generateJson.try")(function* (startModel: number) {
-        const result = yield* generate({ ...input, startModel, maxOutputTokens: input.maxOutputTokens ?? 600, instructions: `${input.instructions}\n\nRéponds uniquement avec un objet JSON valide, sans texte autour ni bloc de code.` });
-        return yield* (Schema.decodeUnknownEffect(Schema.fromJsonString(input.schema))(extractJsonObject(result.text)) as Effect.Effect<S["Type"], Schema.SchemaError>).pipe(
+      // A reply that is not the expected JSON is asked again from the AI Gateway (the light Llama writes broken JSON now and then):
+      const tryWith = Effect.fn("SchoolAi.generateJson.try")(function* (gatewayOnly: boolean) {
+        const result = yield* generate({ ...input, gatewayOnly, maxOutputTokens: input.maxOutputTokens ?? 600, instructions: `${input.instructions}\n\nRéponds uniquement avec un objet JSON valide, sans texte autour ni bloc de code.` });
+        const json = extractJsonObject(result.text);
+        return yield* (Schema.decodeUnknownEffect(Schema.fromJsonString(input.schema))(json) as Effect.Effect<S["Type"], Schema.SchemaError>).pipe(
+          Effect.tapError((cause) => Effect.logWarning(`JSON reply refused (${gatewayOnly ? "gateway" : "cloudflare"}): ${cause.message.slice(0, 500)} | start of the reply: ${json.slice(0, 200)}`)),
           Effect.mapError((cause) => new SchoolAiError({ message: "The model reply is not the expected JSON", cause })),
         );
       });
-      const first = input.startModel ?? 0;
-      return yield* tryFrom(first).pipe(Effect.catchTag("SchoolAiError", (error) => Effect.logWarning(`JSON reply refused, trying again: ${error.message}`).pipe(Effect.andThen(tryFrom(first + 1)))));
+      return yield* tryWith(input.gatewayOnly === true).pipe(Effect.catchTag("SchoolAiError", (error) => gatewayModel === undefined || input.gatewayOnly === true ? Effect.fail(error) : tryWith(true)));
     });
 
     return SchoolAi.of({ generate, generateJson });

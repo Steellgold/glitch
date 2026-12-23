@@ -86,6 +86,20 @@ Règles :
 - 4 à 6 slides : titre court et 2 à 4 puces courtes. Les puces peuvent être mises en forme : **gras** pour un terme clé, *italique* pour un mot étranger ou un titre d'œuvre, ==surligné== pour LA chose à retenir, ~~barré~~ pour une idée reçue fausse. Pas d'autre markdown. Mets "illustration": true sur une ou deux slides où la photo de l'article aide à comprendre (au plus deux).
 - Deux questions d'interruption pour deux élèves différents, choisis parmi ceux ci-dessous, adaptées à leur personnalité. "question" est dite par l'élève (une ou deux phrases, elle commence par une interpellation comme « Attendez, s'il vous plaît monsieur ! »), "teacherAnswer" est la réponse parlée du professeur (3 à 4 phrases), "referenceAnswer" est la vraie réponse en une phrase, vérifiable dans les sources.
 Élèves disponibles :
-${studentsText}`;
-  return yield* ai.generateJson({ npcId: input.teacher.id, instructions, conversation: sourcesText, maxOutputTokens: 3000, startModel: 1, schema: CourseScript });
+${studentsText}
+
+Format de la réponse : un seul objet JSON, avec exactement ces clés (« studentId » est l'identifiant exact d'un élève de la liste) :
+{
+  "sourcesAgree": true,
+  "intro": "texte parlé",
+  "parts": ["texte parlé partie 1", "texte parlé partie 2", "texte parlé partie 3"],
+  "conclusion": "texte parlé",
+  "homework": "un devoir court pour la prochaine fois",
+  "slides": [{ "title": "titre court", "bullets": ["puce 1", "puce 2"], "illustration": false }],
+  "questions": [
+    { "studentId": "id", "question": "…", "teacherAnswer": "…", "referenceAnswer": "…" },
+    { "studentId": "id d'un autre élève", "question": "…", "teacherAnswer": "…", "referenceAnswer": "…" }
+  ]
+}`;
+  return yield* ai.generateJson({ npcId: input.teacher.id, instructions, conversation: sourcesText, maxOutputTokens: 3000, schema: CourseScript });
 });
