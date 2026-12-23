@@ -87,5 +87,5 @@ Règles :
 - Deux questions d'interruption pour deux élèves différents, choisis parmi ceux ci-dessous, adaptées à leur personnalité. "question" est dite par l'élève (une ou deux phrases, elle commence par une interpellation comme « Attendez, s'il vous plaît monsieur ! »), "teacherAnswer" est la réponse parlée du professeur (3 à 4 phrases), "referenceAnswer" est la vraie réponse en une phrase, vérifiable dans les sources.
 Élèves disponibles :
 ${studentsText}`;
-  return yield* ai.generateJson({ npcId: input.teacher.id, instructions, conversation: sourcesText, maxOutputTokens: 3000, schema: CourseScript });
+  return yield* ai.generateJson({ npcId: input.teacher.id, instructions, conversation: sourcesText, maxOutputTokens: 3000, startModel: 1, schema: CourseScript });
 });

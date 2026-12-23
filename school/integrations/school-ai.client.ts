@@ -25,6 +25,8 @@ type GenerateInput = {
   tools?: readonly NpcTool[];
   /** Longest reply the model may write (a few sentences by default) */
   maxOutputTokens?: number;
+  /** Index of the first Cloudflare model to try (skips the lighter ones, for long or structured replies) */
+  startModel?: number;
 };
 type Failure = SchoolAiError | SchoolAiBudgetError | SchoolDbError;
 
@@ -127,7 +129,7 @@ export class SchoolAi extends Context.Service<SchoolAi, {
 
       let lastError: SchoolAiError | undefined;
       let budgetError: SchoolAiBudgetError | undefined;
-      for (const model of SCHOOL_MODELS) {
+      for (const model of SCHOOL_MODELS.slice(input.startModel ?? 0)) {
         // Stop when the neurons of the day (counted by every school process in the statistics) would pass the cap:
         const startedAt = yield* Clock.currentTimeMillis;
         const spent = yield* stats.neuronsSince(startedAt - (startedAt % DAY_MS)).pipe(Effect.catch(() => Effect.succeed(0)));
@@ -263,10 +265,15 @@ export class SchoolAi extends Context.Service<SchoolAi, {
     });
 
     const generateJson = Effect.fn("SchoolAi.generateJson")(function* <S extends Schema.Constraint>(input: Omit<GenerateInput, "tools"> & { schema: S }) {
-      const result = yield* generate({ ...input, maxOutputTokens: input.maxOutputTokens ?? 600, instructions: `${input.instructions}\n\nRéponds uniquement avec un objet JSON valide, sans texte autour ni bloc de code.` });
-      return yield* (Schema.decodeUnknownEffect(Schema.fromJsonString(input.schema))(extractJsonObject(result.text)) as Effect.Effect<S["Type"], Schema.SchemaError>).pipe(
-        Effect.mapError((cause) => new SchoolAiError({ message: "The model reply is not the expected JSON", cause })),
-      );
+      // A reply that is not the expected JSON is asked again from the next model (the light Llama writes broken JSON now and then):
+      const tryFrom = Effect.fn("SchoolAi.generateJson.try")(function* (startModel: number) {
+        const result = yield* generate({ ...input, startModel, maxOutputTokens: input.maxOutputTokens ?? 600, instructions: `${input.instructions}\n\nRéponds uniquement avec un objet JSON valide, sans texte autour ni bloc de code.` });
+        return yield* (Schema.decodeUnknownEffect(Schema.fromJsonString(input.schema))(extractJsonObject(result.text)) as Effect.Effect<S["Type"], Schema.SchemaError>).pipe(
+          Effect.mapError((cause) => new SchoolAiError({ message: "The model reply is not the expected JSON", cause })),
+        );
+      });
+      const first = input.startModel ?? 0;
+      return yield* tryFrom(first).pipe(Effect.catchTag("SchoolAiError", (error) => Effect.logWarning(`JSON reply refused, trying again: ${error.message}`).pipe(Effect.andThen(tryFrom(first + 1)))));
     });
 
     return SchoolAi.of({ generate, generateJson });

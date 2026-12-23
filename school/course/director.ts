@@ -60,15 +60,18 @@ export const runCourse = Effect.fn("runCourse")(function* (startAt: number | und
   // Draw topics until one has two reliable sources and a script that agrees with them (a rejected topic is set aside for good):
   const askers = (yield* Random.shuffle(onlineStudents)).slice(0, 2);
   let prepared: { topic: Topic; sources: Source[]; script: CourseScript } | undefined;
-  // A subject asked for by a human gets one try only, it never falls back on another topic:
-  const maxAttempts = requestedSubject === undefined ? MAX_TOPIC_ATTEMPTS : 1;
-  for (let attempt = 0; attempt < maxAttempts && prepared === undefined; attempt += 1) {
+  // A subject asked for by a human is tried again when its script fails, but it never falls back on another topic:
+  let failure: "sources" | "script" | undefined;
+  for (let attempt = 0; attempt < MAX_TOPIC_ATTEMPTS && prepared === undefined; attempt += 1) {
     const topic = requestedSubject === undefined ? yield* claimTopic() : yield* createRequestedTopic(requestedSubject);
     if (topic === undefined) return yield* Effect.logWarning("Course skipped: no topic left, add some to the catalogue");
 
     const sources = yield* gatherSources(topic.label).pipe(Effect.catch((error) => Effect.as(Effect.logWarning(`Sources failed for ${topic.slug}: ${error.message}`), [])));
     if (sources.length < 2) {
       yield* setTopicAside(topic.slug);
+      failure = "sources";
+      // More tries would find the same sources:
+      if (requestedSubject !== undefined) break;
       continue;
     }
 
@@ -76,6 +79,7 @@ export const runCourse = Effect.fn("runCourse")(function* (startAt: number | und
       Effect.map((script) => ({ script, error: undefined })),
       Effect.catch((error) => Effect.succeed({ script: undefined, error })),
     );
+    if (outcome.error !== undefined) yield* Effect.logWarning(`Course script failed for ${topic.slug}: ${outcome.error.message}`);
     if (outcome.error?._tag === "SchoolAiBudgetError") {
       yield* releaseTopic(topic.slug);
       return yield* Effect.logWarning("Course skipped: the school AI budget is spent");
@@ -87,12 +91,13 @@ export const runCourse = Effect.fn("runCourse")(function* (startAt: number | und
     if (script === undefined || !script.sourcesAgree || words < MIN_WORDS || words > MAX_WORDS || !questionsValid) {
       yield* Effect.logWarning(`Topic ${topic.slug} rejected (script ${script === undefined ? "missing" : `${String(words)} words, sources agree: ${String(script.sourcesAgree)}, questions valid: ${String(questionsValid)}`})`);
       yield* setTopicAside(topic.slug);
+      failure = "script";
       continue;
     }
     prepared = { topic, sources, script };
   }
   if (prepared === undefined && requestedSubject !== undefined) {
-    yield* children.request(teacher.id, { type: "say", channelId: parentChannelId, text: `Je n'ai pas pu préparer un cours sur « ${requestedSubject} » (pas assez de sources fiables). Proposez-moi un autre sujet.`, files: [], scopeIds: [`channel:${parentChannelId}`] }, ORDER_TIMEOUT_MS).pipe(Effect.ignore);
+    yield* children.request(teacher.id, { type: "say", channelId: parentChannelId, text: failure === "sources" ? `Je n'ai pas trouvé assez de sources fiables pour un cours sur « ${requestedSubject} ». Proposez-moi un autre sujet.` : `Je n'ai pas réussi à écrire un cours correct sur « ${requestedSubject} » pour l'instant. Réessayez dans un moment ou reformulez le sujet.`, files: [], scopeIds: [`channel:${parentChannelId}`] }, ORDER_TIMEOUT_MS).pipe(Effect.ignore);
   }
   if (prepared === undefined) return yield* Effect.logWarning("Course skipped: no topic could be prepared");
   const { topic, sources, script } = prepared;
