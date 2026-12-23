@@ -137,4 +137,4 @@ Message Content (intent) sur chaque bot ; voir le salon, écrire, lire l'histori
 
 Chaque personnage affiche un statut personnalisé dans la liste des membres, tiré au hasard dans son champ `statuses` (`school/npcs/personalities.ts`) au démarrage puis toutes les 30 minutes. Le technicien n'en a pas.
 
-Sur Cloudflare, l'école n'utilise que `gemma-4-26b` puis `glm-4.7-flash` (les petits modèles de la liste de Glitch écrivent trop mal en français), puis la passerelle Vercel. `/stats` de l'école reprend le style des diapositives (tableau vert, cadre en bois).
+Sur Cloudflare, l'école utilise la même liste de modèles que Glitch (`core/cloudflare-models.ts`, dans le même ordre), puis la passerelle Vercel. `/stats` de l'école reprend le style des diapositives (tableau vert, cadre en bois).
