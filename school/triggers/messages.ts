@@ -8,7 +8,7 @@ import { AgentCharter, CharterSilenceError, decideReaction } from "#school/integ
 import { acceptProbability, closeQuestion, nextOpenQuestion, questionAnsweredBy, readFlag, rememberBelief, trustOf } from "#school/integrations/notebook.helper";
 import { SchoolAi } from "#school/integrations/school-ai.client";
 import { describeChannel } from "#school/runtime/channel-info";
-import { ABSURD_FACTS, DEFAULT_MEMORY, recentHistory, schoolInstructions } from "#school/runtime/chat";
+import { ABSURD_FACTS, DEFAULT_MEMORY, endOnSentence, recentHistory, schoolInstructions } from "#school/runtime/chat";
 import { ChannelActivity, CurrentNpc } from "#school/runtime/npc";
 import { pickRandom } from "#school/tools/shared";
 import { isExplicitAnswer } from "#school/voice/voice-question";
@@ -122,7 +122,7 @@ export const messagesTrigger = Effect.gen(function* () {
         // The teacher may write a longer answer (a short research), the others stay brief:
         ...npc.kind === "teacher" ? { maxOutputTokens: 600 } : {},
       });
-      const content = result.text.replaceAll(/\s*\n+\s*/gu, " ").trim().slice(0, 2000);
+      const content = endOnSentence(result.text).slice(0, 2000);
       if (content === "") return;
       yield* charter.guard({
         scopeId: info.scopeId,

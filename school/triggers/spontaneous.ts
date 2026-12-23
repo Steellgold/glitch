@@ -7,7 +7,7 @@ import { SchoolAi } from "#school/integrations/school-ai.client";
 import { readConfig } from "#school/integrations/school-config";
 import { SchoolDb } from "#school/integrations/school-db.client";
 import { describeChannel } from "#school/runtime/channel-info";
-import { DEFAULT_MEMORY, recentHistory, schoolInstructions } from "#school/runtime/chat";
+import { DEFAULT_MEMORY, endOnSentence, recentHistory, schoolInstructions } from "#school/runtime/chat";
 import { ChannelActivity, CurrentNpc, isQuietHour } from "#school/runtime/npc";
 import { firstWaitMs, pleadDelayMs, pleadLine, QUESTION_TIMEOUT_MS } from "#school/voice/voice-question";
 import { Clock, Effect, Random } from "effect";
@@ -101,7 +101,7 @@ export const spontaneousTrigger = Effect.gen(function* () {
         instructions: schoolInstructions(npc),
         conversation: `Conversation récente :\n${history}\n\nIntervient spontanément avec une courte remarque dans ton personnage (une ou deux phrases), liée à la conversation si c'est naturel.`,
       });
-      const content = result.text.replaceAll(/\s*\n+\s*/gu, " ").trim().slice(0, 2000);
+      const content = endOnSentence(result.text).slice(0, 2000);
       if (content === "") return;
       yield* charter.guard({ scopeId: info.scopeId, inAgentsCategory: true, directReply: false, send: tryDiscord(() => channel.send({ content, allowedMentions: { parse: [] } })) });
     }).pipe(Effect.catchTag("CharterSilenceError", (error) => Effect.logInfo(`Stayed silent: ${error.reason}`))),

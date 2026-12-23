@@ -28,6 +28,14 @@ export const recentHistory = Effect.fn("recentHistory")(function* (channel: Mess
     .join("\n");
 });
 
+/** Cut a reply that hit the token limit after its last full sentence (a reply that already ends well, or has no full sentence, is kept) */
+export const endOnSentence = (text: string) => {
+  const trimmed = text.replaceAll(/\s*\n+\s*/gu, " ").trim();
+  if ((/[.!?…»)"]$/u).test(trimmed)) return trimmed;
+  const lastEnd = Math.max(trimmed.lastIndexOf(". "), trimmed.lastIndexOf("! "), trimmed.lastIndexOf("? "));
+  return lastEnd === -1 ? trimmed : trimmed.slice(0, lastEnd + 1);
+};
+
 /** Absurd facts a student writes in its notebook when it believes a lie told by Glitch */
 export const ABSURD_FACTS = [
   "La Lune est un fromage que les astronautes ont rapporté en 1969.",
