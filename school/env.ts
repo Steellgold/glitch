@@ -44,7 +44,6 @@ export const schoolEnv = {
   // Voice: TTS engine ("none" or "piper"), folder of the voice models and folder of the audio cache:
   TTS_ENGINE: Config.String("TTS_ENGINE").pipe(Config.withDefault("none")),
   PIPER_BINARY: Config.String("PIPER_BINARY").pipe(Config.withDefault("piper")),
-  FFMPEG_BINARY: Config.String("FFMPEG_BINARY").pipe(Config.withDefault("ffmpeg")),
   VOICES_DIR: Config.String("VOICES_DIR").pipe(Config.withDefault("assets/voices")),
   SCHOOL_AUDIO_DIR: Config.String("SCHOOL_AUDIO_DIR").pipe(Config.withDefault("data/audio")),
 

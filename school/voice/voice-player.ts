@@ -2,8 +2,11 @@ import type { VoiceConnection } from "@discordjs/voice";
 import { AudioPlayerStatus, createAudioPlayer, createAudioResource, entersState, joinVoiceChannel, StreamType, VoiceConnectionStatus } from "@discordjs/voice";
 import { DiscordClient, tryDiscord } from "#core/discord.client";
 import { schoolEnv } from "#school/env";
+import { wavToDiscordPcm } from "#school/voice/voice-pcm";
 import { VoiceError } from "#school/voice/voice-tts";
 import { Context, Effect, Layer } from "effect";
+import { readFileSync } from "node:fs";
+import { Readable } from "node:stream";
 
 const JOIN_TIMEOUT_MS = 20_000;
 const PLAY_TIMEOUT_MS = 5 * 60 * 1000;
@@ -13,7 +16,7 @@ export class VoicePlayer extends Context.Service<VoicePlayer, {
   /** True when voice is turned on (otherwise the school speaks in text only) */
   readonly available: boolean;
   readonly join: (channelId: string) => Effect.Effect<void, VoiceError>;
-  /** Play an OGG/Opus clip and finish when it ends */
+  /** Play a 16-bit PCM WAV clip and finish when it ends */
   readonly play: (file: string) => Effect.Effect<void, VoiceError>;
   readonly leave: () => Effect.Effect<void>;
 }>()("discord-agent/school/VoicePlayer") {
@@ -45,7 +48,7 @@ export class VoicePlayer extends Context.Service<VoicePlayer, {
       if (connection === undefined) return yield* new VoiceError({ message: "No voice channel joined", cause: new Error("not joined") });
       yield* Effect.tryPromise({
         try: async () => {
-          player.play(createAudioResource(file, { inputType: StreamType.OggOpus }));
+          player.play(createAudioResource(Readable.from([wavToDiscordPcm(readFileSync(file))]), { inputType: StreamType.Raw }));
           await entersState(player, AudioPlayerStatus.Playing, JOIN_TIMEOUT_MS);
           await entersState(player, AudioPlayerStatus.Idle, PLAY_TIMEOUT_MS);
         },

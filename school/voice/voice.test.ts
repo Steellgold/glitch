@@ -1,5 +1,6 @@
 import type { VoiceRoom } from "#school/voice/voice-rooms";
 import { assert, describe, it } from "@effect/vitest";
+import { wavToDiscordPcm } from "#school/voice/voice-pcm";
 import { firstWaitMs, isExplicitAnswer, pleadDelayMs, pleadLine } from "#school/voice/voice-question";
 import { pickVoiceRoom } from "#school/voice/voice-rooms";
 import { audioCacheKey, wavDurationMs } from "#school/voice/voice-tts";
@@ -62,5 +63,31 @@ describe("audio cache", () => {
     new DataView(wav.buffer).setUint32(28, 44_100, true);
     assert.strictEqual(wavDurationMs(wav), 1000);
     assert.strictEqual(wavDurationMs(new Uint8Array(10)), 0);
+  });
+});
+
+describe("wav to Discord pcm", () => {
+  // One second of a mono 22050 Hz 16-bit WAV, with the 44-byte header Piper writes:
+  const monoWav = (seconds: number, rate: number) => {
+    const data = rate * seconds * 2;
+    const wav = Buffer.alloc(44 + data);
+    wav.write("RIFF", 0, "ascii");
+    wav.writeUInt32LE(36 + data, 4);
+    wav.write("WAVEfmt ", 8, "ascii");
+    wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(1, 20);
+    wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(rate, 24);
+    wav.writeUInt32LE(rate * 2, 28);
+    wav.writeUInt16LE(2, 32);
+    wav.writeUInt16LE(16, 34);
+    wav.write("data", 36, "ascii");
+    wav.writeUInt32LE(data, 40);
+    return wav;
+  };
+
+  it("resamples a mono file to one second of 48 kHz stereo and refuses other files", () => {
+    assert.strictEqual(wavToDiscordPcm(monoWav(1, 22_050)).length, 48_000 * 4);
+    assert.throws(() => wavToDiscordPcm(Buffer.from("not a wav file, long enough to pass the size check............")));
   });
 });

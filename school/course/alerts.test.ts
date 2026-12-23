@@ -34,7 +34,7 @@ describe("alerts", () => {
     const fire = ALERTS.find((alert) => alert.id === "incendie");
     assert.isDefined(fire);
     assert.deepStrictEqual(availableSounds(fire, folder), []);
-    writeFileSync(join(folder, "bell.mp3"), "x");
-    assert.deepStrictEqual(availableSounds(fire, folder), [join(folder, "bell.mp3")]);
+    writeFileSync(join(folder, "bell.wav"), "x");
+    assert.deepStrictEqual(availableSounds(fire, folder), [join(folder, "bell.wav")]);
   });
 });

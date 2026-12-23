@@ -44,7 +44,6 @@ export class VoiceTts extends Context.Service<VoiceTts, {
   public static readonly layer = Layer.effect(VoiceTts, Effect.gen(function* () {
     const engine = yield* schoolEnv.TTS_ENGINE;
     const piper = yield* schoolEnv.PIPER_BINARY;
-    const ffmpeg = yield* schoolEnv.FFMPEG_BINARY;
     const voicesDir = yield* schoolEnv.VOICES_DIR;
     const audioDir = yield* schoolEnv.SCHOOL_AUDIO_DIR;
 
@@ -52,19 +51,17 @@ export class VoiceTts extends Context.Service<VoiceTts, {
       if (engine !== "piper") return yield* new VoiceError({ message: "No TTS engine is configured", cause: new Error(engine) });
 
       const base = join(audioDir, audioCacheKey(profile, text));
-      const ogg = `${base}.ogg`;
+      const wav = `${base}.wav`;
       const meta = `${base}.json`;
-      if (existsSync(ogg) && existsSync(meta)) return JSON.parse(readFileSync(meta, "utf8")) as Clip;
+      if (existsSync(wav) && existsSync(meta)) return JSON.parse(readFileSync(meta, "utf8")) as Clip;
 
-      // Piper writes a WAV, ffmpeg turns it into OGG/Opus for Discord, and the WAV header gives the real duration:
+      // Piper writes a WAV (the voice player decodes it itself, no ffmpeg), and the WAV header gives the real duration:
       return yield* Effect.tryPromise({
         try: async () => {
           mkdirSync(audioDir, { recursive: true });
-          const wav = `${base}.wav`;
           await runProgram(piper, ["--model", join(voicesDir, `${profile.model}.onnx`), "--length_scale", String(1 / profile.rate), ...profile.speaker === undefined ? [] : ["--speaker", String(profile.speaker)], "--output_file", wav], text);
-          await runProgram(ffmpeg, ["-y", "-loglevel", "error", "-i", wav, "-c:a", "libopus", "-b:a", "48k", ogg]);
           const durationMs = wavDurationMs(readFileSync(wav));
-          const clip: Clip = { file: ogg, durationMs };
+          const clip: Clip = { file: wav, durationMs };
           writeFileSync(meta, JSON.stringify(clip));
           return clip;
         },
