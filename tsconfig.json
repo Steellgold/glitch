@@ -18,9 +18,9 @@
 
     // Path aliases, one per folder:
     "paths": {
-      "#core/*": ["./core/*"],
-      "#glitch/*": ["./glitch/*"],
-      "#school/*": ["./school/*"]
+      "#shared/*": ["./src/shared/*"],
+      "#glitch/*": ["./src/bots/glitch/*"],
+      "#school/*": ["./src/bots/school/*"]
     },
 
     // Not transpiling with TypeScript (tsc):

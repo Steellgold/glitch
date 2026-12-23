@@ -1,14 +1,16 @@
 {
   "type": "module",
   "scripts": {
-    "start": "node --import @swc-node/register/esm-register ./core/launcher.ts",
-    "start:glitch": "node --import @swc-node/register/esm-register ./glitch/main.ts",
-    "start:school": "node --import @swc-node/register/esm-register ./school/supervisor.ts",
-    "dev": "nodemon -q -w ./core/ -w ./glitch/ -w ./school/ -e ts --exec node --import @swc-node/register/esm-register ./core/launcher.ts",
+    "start": "node --no-deprecation --import @swc-node/register/esm-register ./src/launcher.ts",
+    "start:glitch": "node --no-deprecation --import @swc-node/register/esm-register ./src/bots/glitch/main.ts",
+    "start:school": "node --no-deprecation --import @swc-node/register/esm-register ./src/bots/school/supervisor.ts",
+    "dev": "nodemon -q -w ./src/ -e ts --exec node --no-deprecation --import @swc-node/register/esm-register ./src/launcher.ts",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "ts:check": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "hooks:install": "node scripts/git-hooks/install.mjs",
+    "prepare": "node scripts/git-hooks/install.mjs"
   },
   "dependencies": {
     "@discordjs/voice": "0.19.2",

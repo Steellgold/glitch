@@ -1,7 +1,16 @@
 import { eslintConfig } from "@bluzzi/eslint-config";
 
+const noZod = { name: "zod", message: "Use Schema from effect." };
+/** @param {string[]} forbidden @param {string} message */
+const restrictBots = (forbidden, message) => ({
+  "no-restricted-imports": ["error", {
+    paths: [noZod],
+    patterns: [{ group: forbidden, message }],
+  }],
+});
+
 export default eslintConfig({}, {
-  files: ["core/**/*.ts", "glitch/**/*.ts", "school/**/*.ts"],
+  files: ["src/**/*.ts"],
   rules: {
     // Allow Effect generators and callbacks that forward SDK promises:
     "func-names": ["error", "always", { generators: "never" }],
@@ -9,7 +18,7 @@ export default eslintConfig({}, {
     // Keep each Effect service with the tagged errors it produces:
     "max-classes-per-file": "off",
     // Zod stays installed only as a peer dependency of the AI SDK:
-    "no-restricted-imports": ["error", { paths: [{ name: "zod", message: "Use Schema from effect." }] }],
+    "no-restricted-imports": ["error", { paths: [noZod] }],
     "no-restricted-syntax": [
       "error",
       {
@@ -30,4 +39,13 @@ export default eslintConfig({}, {
       },
     ],
   },
+}, {
+  files: ["src/shared/**/*.ts"],
+  rules: restrictBots(["#glitch/*", "#school/*"], "Shared code must not import a bot family."),
+}, {
+  files: ["src/bots/glitch/**/*.ts"],
+  rules: restrictBots(["#school/*"], "Bot families must not import each other."),
+}, {
+  files: ["src/bots/school/**/*.ts"],
+  rules: restrictBots(["#glitch/*"], "Bot families must not import each other."),
 });

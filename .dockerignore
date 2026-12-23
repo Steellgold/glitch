@@ -9,3 +9,10 @@
 .idea
 .vscode
 .claude
+
+# Documentation and files not needed at runtime:
+.github
+docs
+data
+*.md
+**/*.test.ts

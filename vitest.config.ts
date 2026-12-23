@@ -5,14 +5,14 @@ const folder = (name: string) => fileURLToPath(new URL(`./${name}`, import.meta.
 
 export default defineConfig({
   resolve: {
-    // Mirror the `#core/`, `#glitch/` and `#school/` aliases from tsconfig.json:
+    // Mirror the `#shared/`, `#glitch/` and `#school/` aliases from tsconfig.json:
     alias: [
-      { find: /^#core\//u, replacement: `${folder("core")}/` },
-      { find: /^#glitch\//u, replacement: `${folder("glitch")}/` },
-      { find: /^#school\//u, replacement: `${folder("school")}/` },
+      { find: /^#shared\//u, replacement: `${folder("src/shared")}/` },
+      { find: /^#glitch\//u, replacement: `${folder("src/bots/glitch")}/` },
+      { find: /^#school\//u, replacement: `${folder("src/bots/school")}/` },
     ],
   },
   test: {
-    include: ["{core,glitch,school}/**/*.test.ts"],
+    include: ["src/**/*.test.ts"],
   },
 });

@@ -1,24 +1,41 @@
-# Glitch
+# Discord Bots
 
-Glitch is a chaotic Discord bot. Mention it or reply to it and it answers with nonsense. It assists nobody, calls no tool and stores nothing.
+Multi-bot Discord repository deployed as one Docker image.
 
-## Architecture
+## Bots
 
-When a message mentions the bot or replies to one of its messages, Glitch reads the last few messages of the channel (when the requester can read them) and asks the OpenRouter model for a short chaotic reply. It sends the reply without pinging anyone. It also answers Bloop, its friendly twin, in the AGENTS category, with a small rate limit. A cron job refreshes the OpenRouter quota.
+- **Glitch**: chaotic bot. Answers mentions and direct replies with nonsense, uses no tools and stores no user data.
+- **School**: teacher, five students and staff bots. Gives courses in text and voice, keeps notebooks, grades and reputation.
 
-The bot stores no messages and no user data: Discord is its only data source. It only keeps usage statistics (AI requests and tokens per provider) in a SQLite file, `STATS_DB_PATH`, readable with the `/stats` command. Mount a persistent volume on its folder to keep it across deployments.
+Each family has its own Discord tokens, environment prefix and data. They never import each other.
 
-## Development
+## Layout
 
-Use Node.js and pnpm. Follow [AGENTS.md](AGENTS.md) when working with coding agents.
+| Path | Role |
+| --- | --- |
+| `src/shared/` | Discord client, triggers, statistics, logger, env, retry, output language |
+| `src/bots/glitch/` | Glitch |
+| `src/bots/school/` | School supervisor, NPC runner and features |
+| `docs/` | Architecture, development, commit rules and bot guides |
+| `.githooks/`, `scripts/git-hooks/` | Git hooks and commit validation |
 
-Enable the Message Content intent for your Discord bot. Set the service credentials in your environment or a local `.env` file. See [src/utils/env.ts](src/utils/env.ts) for variable descriptions and defaults.
+## Commands
 
 | Command | Purpose |
 | --- | --- |
-| `pnpm install --frozen-lockfile` | Install dependencies from the lockfile. |
-| `pnpm run dev` | Start the bot and restart it when source files change. |
-| `pnpm run start` | Start the bot. |
-| `pnpm run ts:check` | Check TypeScript types. |
-| `pnpm run lint:fix` | Run ESLint and apply available fixes. |
-| `pnpm run test` | Run the unit tests. |
+| `pnpm install --frozen-lockfile` | Install dependencies and configure Git hooks |
+| `pnpm run dev` | Watch `src/` and run the bots selected by `BOTS` |
+| `pnpm run start` | Run the bots selected by `BOTS` |
+| `pnpm run ts:check` | TypeScript check |
+| `pnpm run lint:fix` | ESLint with fixes |
+| `pnpm run test` | Vitest unit tests |
+| `pnpm run hooks:install` | Configure `.githooks/` |
+
+## Docs
+
+- [Architecture](docs/architecture.md)
+- [Development, environment and logs](docs/development.md)
+- [Commits](docs/commits.md)
+- [Glitch](docs/glitch.md)
+- [School](docs/school.md)
+- [Agent instructions](AGENTS.md)
