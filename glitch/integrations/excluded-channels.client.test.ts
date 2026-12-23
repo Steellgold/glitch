@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { makeExcludedChannels } from "#/integrations/excluded-channels.client";
+import { makeExcludedChannels } from "#glitch/integrations/excluded-channels.client";
 import { Effect } from "effect";
 
 describe("ExcludedChannels", () => {

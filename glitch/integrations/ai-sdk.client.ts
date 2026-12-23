@@ -1,7 +1,7 @@
 import type { LanguageModel } from "ai";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { OpenRouterQuota } from "#/integrations/openrouter.helper-quota";
-import { env } from "#/utils/env";
+import { env } from "#glitch/env";
+import { OpenRouterQuota } from "#glitch/integrations/openrouter.helper-quota";
 import { Context, Effect, Layer, Redacted } from "effect";
 
 export class AiModel extends Context.Service<AiModel, Exclude<LanguageModel, string>>()("discord-agent/integrations/AiModel") {

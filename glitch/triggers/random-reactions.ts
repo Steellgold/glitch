@@ -1,9 +1,9 @@
-import { tryDiscord } from "#/integrations/discord.client";
-import { ExcludedChannels } from "#/integrations/excluded-channels.client";
-import { SHUT_UP_BOT_IDS } from "#/triggers/ai-reply";
-import { EMOJI_TAGS } from "#/utils/emojis";
-import { spellWordAsEmojis } from "#/utils/letter-emojis";
-import { trigger } from "#/utils/trigger";
+import { tryDiscord } from "#core/discord.client";
+import { trigger } from "#core/trigger";
+import { ExcludedChannels } from "#glitch/integrations/excluded-channels.client";
+import { SHUT_UP_BOT_IDS } from "#glitch/triggers/ai-reply";
+import { EMOJI_TAGS } from "#glitch/utils/emojis";
+import { spellWordAsEmojis } from "#glitch/utils/letter-emojis";
 import { Effect } from "effect";
 
 const AGENTS_CATEGORY_ID = "1574094410830844105";

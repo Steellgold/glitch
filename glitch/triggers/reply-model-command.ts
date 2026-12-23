@@ -1,6 +1,6 @@
-import { tryDiscord } from "#/integrations/discord.client";
-import { replyModels } from "#/utils/reply-models";
-import { trigger } from "#/utils/trigger";
+import { tryDiscord } from "#core/discord.client";
+import { trigger } from "#core/trigger";
+import { replyModels } from "#glitch/utils/reply-models";
 import { ApplicationCommandType, ContextMenuCommandBuilder, MessageFlags } from "discord.js";
 import { Effect } from "effect";
 

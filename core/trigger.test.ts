@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Triggers } from "#/utils/trigger";
+import { Triggers } from "#core/trigger";
 import { Context, Effect, Exit, Fiber, FiberSet, Layer, Scope } from "effect";
 import { TestClock } from "effect/testing";
 

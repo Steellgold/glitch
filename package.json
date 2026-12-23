@@ -1,8 +1,10 @@
 {
   "type": "module",
   "scripts": {
-    "start": "node --import @swc-node/register/esm-register ./src/main.ts",
-    "dev": "nodemon -q -w ./src/ --exec node --import @swc-node/register/esm-register ./src/main.ts",
+    "start": "node --import @swc-node/register/esm-register ./core/launcher.ts",
+    "start:glitch": "node --import @swc-node/register/esm-register ./glitch/main.ts",
+    "start:school": "node --import @swc-node/register/esm-register ./school/supervisor.ts",
+    "dev": "nodemon -q -w ./core/ -w ./glitch/ -w ./school/ -e ts --exec node --import @swc-node/register/esm-register ./core/launcher.ts",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "ts:check": "tsc --noEmit",

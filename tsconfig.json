@@ -16,9 +16,11 @@
     "noImplicitOverride": true,
     "noUncheckedSideEffectImports": true,
 
-    // Path alias:
+    // Path aliases, one per folder:
     "paths": {
-      "#/*": ["./src/*"]
+      "#core/*": ["./core/*"],
+      "#glitch/*": ["./glitch/*"],
+      "#school/*": ["./school/*"]
     },
 
     // Not transpiling with TypeScript (tsc):

@@ -1,11 +1,11 @@
-import type { AiRequestRecord } from "#/integrations/stats.client";
-import { AiModel } from "#/integrations/ai-sdk.client";
-import { aiUsage } from "#/integrations/ai-sdk.helper-usage";
-import { OpenRouterQuota } from "#/integrations/openrouter.helper-quota";
-import { AiStats } from "#/integrations/stats.client";
-import { env } from "#/utils/env";
-import { createNeuronBudget } from "#/utils/neuron-budget";
-import { trimToLastSentence } from "#/utils/trim-sentence";
+import type { AiRequestRecord } from "#glitch/integrations/stats.client";
+import { env } from "#glitch/env";
+import { AiModel } from "#glitch/integrations/ai-sdk.client";
+import { aiUsage } from "#glitch/integrations/ai-sdk.helper-usage";
+import { OpenRouterQuota } from "#glitch/integrations/openrouter.helper-quota";
+import { AiStats } from "#glitch/integrations/stats.client";
+import { createNeuronBudget } from "#glitch/utils/neuron-budget";
+import { trimToLastSentence } from "#glitch/utils/trim-sentence";
 import { generateText } from "ai";
 import { Clock, Context, Effect, Layer, Option, Redacted, Schema } from "effect";
 

@@ -1,8 +1,8 @@
-import { AiChat } from "#/integrations/ai-chat.client";
-import { tryDiscord } from "#/integrations/discord.client";
-import { ExcludedChannels } from "#/integrations/excluded-channels.client";
-import { renderCringeMeter } from "#/utils/cringe-meter";
-import { trigger } from "#/utils/trigger";
+import { tryDiscord } from "#core/discord.client";
+import { trigger } from "#core/trigger";
+import { AiChat } from "#glitch/integrations/ai-chat.client";
+import { ExcludedChannels } from "#glitch/integrations/excluded-channels.client";
+import { renderCringeMeter } from "#glitch/utils/cringe-meter";
 import dedent from "dedent";
 import { ApplicationCommandType, ContextMenuCommandBuilder, MessageFlags } from "discord.js";
 import { Effect, Schema } from "effect";

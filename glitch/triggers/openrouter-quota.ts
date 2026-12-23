@@ -1,9 +1,9 @@
 import { OpenRouterError } from "@openrouter/sdk/models/errors";
-import { OpenRouterSdk, tryOpenRouter } from "#/integrations/openrouter.client";
-import { OpenRouterQuota } from "#/integrations/openrouter.helper-quota";
-import { env } from "#/utils/env";
-import { retryTransient } from "#/utils/retry";
-import { trigger } from "#/utils/trigger";
+import { retryTransient } from "#core/retry";
+import { trigger } from "#core/trigger";
+import { env } from "#glitch/env";
+import { OpenRouterSdk, tryOpenRouter } from "#glitch/integrations/openrouter.client";
+import { OpenRouterQuota } from "#glitch/integrations/openrouter.helper-quota";
 import dedent from "dedent";
 import { DateTime, Effect } from "effect";
 

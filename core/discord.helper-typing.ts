@@ -1,5 +1,5 @@
 import type { Scope } from "effect";
-import { DiscordClient, tryDiscord } from "#/integrations/discord.client";
+import { DiscordClient, tryDiscord } from "#core/discord.client";
 import { Context, Effect, Layer, RcMap, Schedule } from "effect";
 
 export class DiscordTyping extends Context.Service<DiscordTyping, {

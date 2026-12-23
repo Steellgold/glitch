@@ -17,15 +17,17 @@ export const tryDiscord = <Call extends () => PromiseLike<unknown>>(call: Call):
   catch: (cause) => new DiscordError({ cause }),
 });
 
+const DEFAULT_INTENTS = [
+  GatewayIntentBits.Guilds,
+  GatewayIntentBits.GuildMessages,
+  GatewayIntentBits.MessageContent,
+];
+
 export class DiscordClient extends Context.Service<DiscordClient, Client>()("discord-agent/integrations/DiscordClient") {
-  // Create the client and close the gateway connection when the application stops:
-  public static readonly layer = Layer.effect(DiscordClient, Effect.acquireRelease(
+  // Create the client with the given intents and close the gateway connection when the application stops:
+  public static readonly layerWith = (intents: readonly GatewayIntentBits[]) => Layer.effect(DiscordClient, Effect.acquireRelease(
     Effect.sync(() => new Client({
-      intents: [
-        GatewayIntentBits.Guilds,
-        GatewayIntentBits.GuildMessages,
-        GatewayIntentBits.MessageContent,
-      ],
+      intents: [...intents],
       partials: [
         Partials.Channel,
         Partials.Message,
@@ -33,4 +35,6 @@ export class DiscordClient extends Context.Service<DiscordClient, Client>()("dis
     })),
     (client) => Effect.promise(() => client.destroy()),
   ));
+
+  public static readonly layer = DiscordClient.layerWith(DEFAULT_INTENTS);
 }

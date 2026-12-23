@@ -1,13 +1,13 @@
 import type { ClientEvents } from "discord.js";
-import { DiscordClient } from "#/integrations/discord.client";
-import { env } from "#/utils/env";
+import { DiscordClient } from "#core/discord.client";
+import { coreEnv } from "#core/env";
 import { Cause, Context, Duration, Effect, Fiber, FiberSet, Layer, Schedule } from "effect";
 
 /** Tracks every running event handler and cron occurrence so shutdown can let them finish */
 export class Triggers extends Context.Service<Triggers, { readonly fibers: FiberSet.FiberSet }>()("discord-agent/utils/Triggers") {
   public static readonly layer = Layer.effect(Triggers, Effect.gen(function* () {
     // Keep a safety margin before Railway sends SIGKILL, or a short delay outside Railway:
-    const drainingSeconds = yield* env.RAILWAY_DEPLOYMENT_DRAINING_SECONDS;
+    const drainingSeconds = yield* coreEnv.RAILWAY_DEPLOYMENT_DRAINING_SECONDS;
     const gracePeriod = Duration.seconds(drainingSeconds > 0 ? Math.max(drainingSeconds - 5, 1) : 10);
     const fibers = yield* FiberSet.make();
 
@@ -78,4 +78,22 @@ const cron = Effect.fnUntraced(function* <R = never>({ cronName, cronPattern, tr
   yield* (triggerAtStartup ? occurrence.pipe(Effect.repeat(schedule)) : occurrence.pipe(Effect.schedule(schedule))).pipe(Effect.forkScoped);
 });
 
-export const trigger = { discordEvent, cron };
+/** Handle the messages a parent process sends through the IPC channel (the process must have been forked) */
+const processMessage = Effect.fnUntraced(function* <R = never>({ handler }: {
+  handler: (message: unknown) => Effect.Effect<void, unknown, R>;
+}) {
+  const { fibers } = yield* Triggers;
+  const run = yield* FiberSet.runtime(fibers)<R>();
+
+  const listener = (message: unknown) => {
+    run(handler(message).pipe(logFailure("Process message error:"), Effect.withSpan("process.message")));
+  };
+
+  // Listen until the application scope closes:
+  yield* Effect.acquireRelease(
+    Effect.sync(() => process.on("message", listener)),
+    () => Effect.sync(() => process.off("message", listener)),
+  );
+});
+
+export const trigger = { discordEvent, cron, processMessage };

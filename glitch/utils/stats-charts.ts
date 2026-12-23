@@ -1,5 +1,5 @@
 import type { SKRSContext2D } from "@napi-rs/canvas";
-import type { StatsSummaryRow } from "#/integrations/stats.client";
+import type { StatsSummaryRow } from "#glitch/integrations/stats.client";
 import { createCanvas } from "@napi-rs/canvas";
 
 const WIDTH = 1000;

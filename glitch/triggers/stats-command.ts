@@ -1,9 +1,9 @@
-import type { StatsPeriod } from "#/integrations/stats.client";
-import { tryDiscord } from "#/integrations/discord.client";
-import { AiStats, StatsError, STATS_PERIODS } from "#/integrations/stats.client";
-import { renderStatsCharts } from "#/utils/stats-charts";
-import { toCsv, toJson } from "#/utils/stats-export";
-import { trigger } from "#/utils/trigger";
+import type { StatsPeriod } from "#glitch/integrations/stats.client";
+import { tryDiscord } from "#core/discord.client";
+import { trigger } from "#core/trigger";
+import { AiStats, StatsError, STATS_PERIODS } from "#glitch/integrations/stats.client";
+import { renderStatsCharts } from "#glitch/utils/stats-charts";
+import { toCsv, toJson } from "#glitch/utils/stats-export";
 import {
   ActionRowBuilder,
   AttachmentBuilder,

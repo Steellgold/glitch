@@ -1,6 +1,6 @@
 import { OpenRouter } from "@openrouter/sdk";
-import { env } from "#/utils/env";
-import { isTransientFailure } from "#/utils/retry";
+import { isTransientFailure } from "#core/retry";
+import { env } from "#glitch/env";
 import { Context, Effect, Layer, Redacted, Schema } from "effect";
 
 export class OpenRouterApiError extends Schema.TaggedError<OpenRouterApiError>()("OpenRouterApiError", { cause: Schema.Defect() }) {

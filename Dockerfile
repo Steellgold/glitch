@@ -14,5 +14,8 @@ RUN pnpm install --frozen-lockfile
 # Copy all folders and files:
 COPY . .
 
-# Run the server:
+# Bots to run in this container, comma separated (glitch, school):
+ENV BOTS=glitch
+
+# Run the launcher, which starts one process per bot family:
 CMD pnpm run start

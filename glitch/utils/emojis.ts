@@ -1,4 +1,4 @@
-import { GLITCH_PIXEL_IDS } from "#/utils/glitch-pixels";
+import { GLITCH_PIXEL_IDS } from "#glitch/utils/glitch-pixels";
 
 // Custom emoji IDs: the model writes `:name:` and the reply is rewritten to Discord's `<:name:id>` syntax:
 const EMOJI_IDS: Record<string, string> = {

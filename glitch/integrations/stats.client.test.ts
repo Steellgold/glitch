@@ -1,6 +1,6 @@
-import type { AiRequestRecord } from "#/integrations/stats.client";
+import type { AiRequestRecord } from "#glitch/integrations/stats.client";
 import { assert, describe, it } from "@effect/vitest";
-import { makeAiStats } from "#/integrations/stats.client";
+import { makeAiStats } from "#glitch/integrations/stats.client";
 import { Effect } from "effect";
 
 const request = (overrides: Partial<AiRequestRecord>): AiRequestRecord => ({

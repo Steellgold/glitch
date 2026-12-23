@@ -1,6 +1,6 @@
-import { AiChat } from "#/integrations/ai-chat.client";
-import { DiscordClient } from "#/integrations/discord.client";
-import { trigger } from "#/utils/trigger";
+import { DiscordClient } from "#core/discord.client";
+import { trigger } from "#core/trigger";
+import { AiChat } from "#glitch/integrations/ai-chat.client";
 import { ActivityType } from "discord.js";
 import { Effect } from "effect";
 

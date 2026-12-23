@@ -1,4 +1,4 @@
-import { env } from "#/utils/env";
+import { env } from "#glitch/env";
 import { Context, Effect, Layer, Schema } from "effect";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";

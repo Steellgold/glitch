@@ -1,5 +1,5 @@
+import { coreEnv } from "#core/env";
 import { Config } from "effect";
-import "dotenv/config";
 
 /** Environment variables, read where they are used and validated together at startup */
 export const env = {
@@ -23,6 +23,5 @@ export const env = {
   // SQLite file where every AI request is counted (mount a persistent volume on its folder to keep it across deployments):
   STATS_DB_PATH: Config.String("STATS_DB_PATH").pipe(Config.withDefault("data/stats.sqlite")),
 
-  // Set by Railway: delay between SIGTERM and SIGKILL, used to finish in-flight work before a deployment stops:
-  RAILWAY_DEPLOYMENT_DRAINING_SECONDS: Config.Int("RAILWAY_DEPLOYMENT_DRAINING_SECONDS").pipe(Config.withDefault(0)),
+  ...coreEnv,
 };

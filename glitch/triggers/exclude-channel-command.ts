@@ -1,6 +1,6 @@
-import { tryDiscord } from "#/integrations/discord.client";
-import { ExcludedChannels } from "#/integrations/excluded-channels.client";
-import { trigger } from "#/utils/trigger";
+import { tryDiscord } from "#core/discord.client";
+import { trigger } from "#core/trigger";
+import { ExcludedChannels } from "#glitch/integrations/excluded-channels.client";
 import { ChannelType, MessageFlags, SlashCommandBuilder } from "discord.js";
 import { Effect } from "effect";
 

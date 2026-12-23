@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { OpenRouterQuota } from "#/integrations/openrouter.helper-quota";
+import { OpenRouterQuota } from "#glitch/integrations/openrouter.helper-quota";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 
