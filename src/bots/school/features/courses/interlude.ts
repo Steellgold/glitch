@@ -11,6 +11,18 @@ const ORDER_TIMEOUT_MS = 30_000;
 
 const readingDelayMs = (text: string) => Math.min(20_000, Math.max(3_000, text.split(/\s+/u).length * 350));
 
+/** Models love to narrate a scene: forbid it, the thread must read like a chat */
+const SPEECH_ONLY =
+  "Write only the words you say out loud, in the first person, in one single short paragraph. Never narrate actions, never describe other people, never write stage directions, never speak for anyone else.";
+
+/** What the voice reads: no stage directions between asterisks, no markdown */
+const spoken = (text: string) =>
+  text
+    .replace(/\*[^*]*\*/gu, " ")
+    .replace(/[*_`#>]/gu, "")
+    .replace(/\s+/gu, " ")
+    .trim();
+
 const reactionStyle = (student: NpcDefinition) =>
   student.conduct === "rowdy"
     ? "You make a joke or a cheeky remark (never rude or mean) that makes the class laugh."
@@ -54,7 +66,8 @@ export const playInterlude = Effect.fn("playInterlude")(function* (input: {
         },
         ORDER_TIMEOUT_MS
       );
-      const clip = input.roomId === undefined ? undefined : yield* input.tts.render(speaker.voice, text).pipe(Effect.catch(() => Effect.succeed(undefined)));
+      const clip =
+        input.roomId === undefined ? undefined : yield* input.tts.render(speaker.voice, spoken(text)).pipe(Effect.catch(() => Effect.succeed(undefined)));
       const speak =
         clip === undefined || input.roomId === undefined
           ? Effect.sleep(readingDelayMs(text))
@@ -77,16 +90,18 @@ export const playInterlude = Effect.fn("playInterlude")(function* (input: {
   // The visitor knocks, enters and speaks (the teacher's next turn takes the class back):
   const entrance = yield* ai.generate({
     npcId: visitor.id,
-    instructions: `${visitor.persona}\nYou interrupt the class: you knocked and the teacher let you in. Scene: ${scene} You speak directly to the student ${target.displayName}. Write your message: start with "*knock knock*", then one or two sentences in character, without markdown or lists.`,
-    conversation: "Play your scene in front of the class."
+    instructions: `${visitor.persona}\nYou interrupt the class: you knocked and the teacher let you in. Scene: ${scene} You speak directly to the student ${target.displayName}. Write your message: start with "Toc toc !", then one or two sentences in character, without markdown or lists. The teacher is a man: address him as "Monsieur", never "Mademoiselle". ${SPEECH_ONLY}`,
+    conversation: "Play your scene in front of the class.",
+    maxOutputTokens: 120
   });
   yield* deliver(visitor, entrance.text);
 
   // The student answers according to its conduct:
   const reaction = yield* ai.generate({
     npcId: target.id,
-    instructions: `${target.persona}\n${reactionStyle(target)} One or two sentences, without markdown or lists.`,
-    conversation: `${visitor.displayName} just said in front of the whole class: "${entrance.text}" Answer them.`
+    instructions: `${target.persona}\n${reactionStyle(target)} One or two sentences, without markdown or lists. ${SPEECH_ONLY}`,
+    conversation: `${visitor.displayName} just said in front of the whole class: "${entrance.text}" Answer them.`,
+    maxOutputTokens: 120
   });
   yield* deliver(target, reaction.text);
   return INTERLUDE_TURNS;
