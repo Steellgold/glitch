@@ -13,7 +13,7 @@ import { ChannelActivity, CurrentNpc } from "#school/runtime/npc";
 import { pickRandom } from "#school/tools/shared";
 import { isExplicitAnswer } from "#school/voice/voice-question";
 import { MessageType } from "discord.js";
-import { Effect, Option, Random, Schema } from "effect";
+import { Clock, Effect, Option, Random, Schema } from "effect";
 
 /** What a human told a student, turned into something the student writes in its notebook */
 const answerSummary = Schema.Struct({ belief: Schema.String });
@@ -61,8 +61,13 @@ const handleAnswer = Effect.fn("handleAnswer")(function* (message: Message<true>
   });
 });
 
+/** One person cannot make a bot burn tokens: a pause between two answers, and a cap per hour */
+const USER_COOLDOWN_MS = 20_000;
+const USER_MAX_PER_HOUR = 10;
+
 export const messagesTrigger = Effect.gen(function* () {
   const npc = yield* CurrentNpc;
+  const answeredAt = new Map<string, number[]>();
 
   yield* trigger.discordEvent({
     eventName: "messageCreate",
@@ -89,8 +94,15 @@ export const messagesTrigger = Effect.gen(function* () {
       if (reaction !== "direct") return;
       if (yield* readFlag("paused")) return;
 
-      // A student that asked a question treats an explicit answer as the answer:
-      if (npc.kind === "student") {
+      // Stay silent when this person already got an answer a moment ago or too many this hour:
+      const now = yield* Clock.currentTimeMillis;
+      const recent = (answeredAt.get(message.author.id) ?? []).filter((time) => now - time < 60 * 60 * 1000);
+      if (recent.length >= USER_MAX_PER_HOUR || now - (recent.at(-1) ?? 0) < USER_COOLDOWN_MS) return;
+      answeredAt.set(message.author.id, [...recent, now]);
+
+      // A student that asked a question treats an explicit answer as the answer, and learns from it, only in the class channel (a course thread counts):
+      const inClass = message.channelId === COURSE_PARENT_CHANNEL_ID || (message.channel.isThread() && message.channel.parentId === COURSE_PARENT_CHANNEL_ID);
+      if (npc.kind === "student" && inClass) {
         const byReply = repliedMessage === null ? undefined : yield* questionAnsweredBy(npc.id, repliedMessage.id);
         const open = byReply ?? (yield* nextOpenQuestion(npc.id));
         if (open !== undefined && isExplicitAnswer({ repliesToQuestionMessage: byReply !== undefined, mentionsBot, inQuestionChannel: open.channel_id === message.channelId })) {
