@@ -1,0 +1,122 @@
+import type { PendingQuestionRow } from "#school/integrations/notebook.helper";
+import type { Message } from "discord.js";
+import { tryDiscord } from "#core/discord.client";
+import { DiscordTyping } from "#core/discord.helper-typing";
+import { trigger } from "#core/trigger";
+import { GUILD_ID, schoolEnv } from "#school/env";
+import { AgentCharter, CharterSilenceError, decideReaction } from "#school/integrations/agent-charter";
+import { acceptProbability, closeQuestion, nextOpenQuestion, questionAnsweredBy, readFlag, rememberBelief, trustOf } from "#school/integrations/notebook.helper";
+import { SchoolAi } from "#school/integrations/school-ai.client";
+import { describeChannel } from "#school/runtime/channel-info";
+import { ABSURD_FACTS, recentHistory, schoolInstructions } from "#school/runtime/chat";
+import { ChannelActivity, CurrentNpc } from "#school/runtime/npc";
+import { pickRandom } from "#school/tools/shared";
+import { isExplicitAnswer } from "#school/voice/voice-question";
+import { MessageType } from "discord.js";
+import { Effect, Option, Random, Schema } from "effect";
+
+/** What a human told a student, turned into something the student writes in its notebook */
+const answerSummary = Schema.Struct({ belief: Schema.String });
+
+/** A student receives the answer to the question it asked: it decides what to believe, writes its notebook and says thanks */
+const handleAnswer = Effect.fn("handleAnswer")(function* (message: Message<true>, question: PendingQuestionRow, info: { scopeId: string; inAgentsCategory: boolean }) {
+  const npc = yield* CurrentNpc;
+  const ai = yield* SchoolAi;
+  const charter = yield* AgentCharter;
+  const glitchBotId = yield* schoolEnv.GLITCH_BOT_ID;
+
+  // A human who repeats something from Glitch pushes an absurd fact into the notebook:
+  const repeatsGlitch = Option.isSome(glitchBotId) && message.content.includes(`<@${glitchBotId.value}>`);
+
+  // Decide what to keep: the more credulous the student and the more trusted the human, the more it believes:
+  const trust = yield* trustOf(npc.id, message.author.id, question.subject);
+  const summary = yield* ai.generateJson({
+    npcId: npc.id,
+    instructions: `${schoolInstructions(npc)}\nUn humain répond à ta question. Résume en une phrase affirmative ce qu'il t'affirme, pour le noter dans ton cahier${npc.distortsAnswers ? ", en le déformant légèrement pour en faire une blague" : ""}. Réponds {"belief": "..."}.`,
+    conversation: `Ta question : ${question.question}\nSa réponse : ${message.content.slice(0, 500)}`,
+    schema: answerSummary,
+  });
+  const retained = (yield* Random.next) < acceptProbability(npc.credulity, trust);
+  const absurdFact = repeatsGlitch ? yield* pickRandom(ABSURD_FACTS) : undefined;
+  yield* rememberBelief({
+    npcId: npc.id,
+    subject: question.subject,
+    lessonSessionId: question.lesson_session_id,
+    question: question.question,
+    belief: absurdFact ?? (retained ? summary.belief : `Je n'y crois pas trop : ${summary.belief}`),
+    referenceAnswer: question.reference_answer,
+    confidence: absurdFact === undefined ? (retained ? Math.max(0.3, npc.credulity) : 0.15) : 0.9,
+    sourceUserId: message.author.id,
+  });
+  yield* closeQuestion(question.id, "answered");
+
+  // Say thanks in character:
+  if (npc.lines.thanks.length === 0) return;
+  const thanks = yield* pickRandom(npc.lines.thanks as [string, ...string[]]);
+  yield* charter.guard({
+    scopeId: info.scopeId,
+    inAgentsCategory: info.inAgentsCategory,
+    directReply: true,
+    send: tryDiscord(() => message.reply({ content: thanks, allowedMentions: { parse: [], repliedUser: false } })),
+  });
+});
+
+export const messagesTrigger = Effect.gen(function* () {
+  const npc = yield* CurrentNpc;
+
+  yield* trigger.discordEvent({
+    eventName: "messageCreate",
+    handler: (message) => Effect.gen(function* () {
+      // Listen to humans only, before anything else: bots, webhooks and system messages never trigger a school bot:
+      if (!message.inGuild()) return;
+      if (message.author.bot || message.webhookId !== null || message.system) return;
+      if (message.guildId !== GUILD_ID) return;
+
+      // Stay out of excluded channels, and tell the charter that a human spoke here:
+      const info = yield* describeChannel(message.channel);
+      if (info.excluded) return;
+      const charter = yield* AgentCharter;
+      yield* charter.onHumanMessage(info.scopeId);
+      if (info.inAgentsCategory) yield* (yield* ChannelActivity).note(message.channelId);
+
+      // Decide whether the message addresses this bot: an explicit mention, or a direct reply to one of its messages:
+      const botId = message.client.user.id;
+      const mentionsBot = message.mentions.has(botId, { ignoreEveryone: true, ignoreRoles: true, ignoreRepliedUser: true });
+      const repliedMessage = message.type === MessageType.Reply ? yield* tryDiscord(() => message.fetchReference()).pipe(Effect.catch(() => Effect.succeed(null))) : null;
+      const repliesToBot = repliedMessage?.author.id === botId;
+      const reaction = decideReaction({ authorIsBot: false, isWebhook: false, isSystem: false, inAgentsCategory: info.inAgentsCategory, mentionsBot, repliesToBot });
+      if (reaction !== "direct") return;
+      if (yield* readFlag("paused")) return;
+
+      // A student that asked a question treats an explicit answer as the answer:
+      if (npc.kind === "student") {
+        const byReply = repliedMessage === null ? undefined : yield* questionAnsweredBy(npc.id, repliedMessage.id);
+        const open = byReply ?? (yield* nextOpenQuestion(npc.id));
+        if (open !== undefined && isExplicitAnswer({ repliesToQuestionMessage: byReply !== undefined, mentionsBot, inQuestionChannel: open.channel_id === message.channelId })) {
+          return yield* handleAnswer(message, open, info);
+        }
+      }
+
+      // Otherwise answer in character, with the recent conversation and the tools of this NPC:
+      yield* (yield* DiscordTyping).keep(message.channelId);
+      const history = yield* recentHistory(message.channel, message.id);
+      const name = message.member?.displayName ?? message.author.username;
+      const result = yield* (yield* SchoolAi).generate({
+        npcId: npc.id,
+        instructions: schoolInstructions(npc),
+        conversation: `${history === "" ? "" : `Conversation récente :\n${history}\n\n`}Message de ${name} auquel tu réponds :\n${message.content.slice(0, 1000)}`,
+        tools: npc.tools,
+      });
+      const content = result.text.replaceAll(/\s*\n+\s*/gu, " ").trim().slice(0, 2000);
+      if (content === "") return;
+      yield* charter.guard({
+        scopeId: info.scopeId,
+        inAgentsCategory: info.inAgentsCategory,
+        directReply: true,
+        send: tryDiscord(() => message.reply({ content, allowedMentions: { parse: [], repliedUser: false } })),
+      });
+      yield* charter.recordContact(message.author.id, npc.id);
+    }).pipe(Effect.scoped),
+    onError: (error) => error instanceof CharterSilenceError ? Effect.logInfo(`Stayed silent: ${error.reason}`) : Effect.logError(`${npc.displayName} could not answer`, error),
+  });
+});

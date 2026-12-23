@@ -1,0 +1,239 @@
+import type { CourseScript } from "#school/course/script";
+import type { Source } from "#school/course/sources";
+import type { NpcDefinition } from "#school/sdk/npc";
+import type { Topic } from "#school/topics";
+import type { Clip } from "#school/voice/voice-tts";
+import { playAlert } from "#school/course/alerts";
+import { INTERLUDE_TURNS, playInterlude } from "#school/course/interlude";
+import { nextCourseAt } from "#school/course/schedule";
+import { buildTurns, COURSE_TURNS, spokenWords, writeCourseScript } from "#school/course/script";
+import { writeSlides } from "#school/course/slides";
+import { gatherSources } from "#school/course/sources";
+import { COURSE_PARENT_CHANNEL_ID, schoolEnv } from "#school/env";
+import { HARD_TURN_LIMIT } from "#school/integrations/agent-charter";
+import { openQuestion, readFlag } from "#school/integrations/notebook.helper";
+import { SchoolAi } from "#school/integrations/school-ai.client";
+import { readConfig } from "#school/integrations/school-config";
+import { SchoolDb } from "#school/integrations/school-db.client";
+import { claimTopic, markTopicUsed, releaseTopic, seedTopics, setTopicAside } from "#school/integrations/topics.helper";
+import { ALL_NPCS, schoolTeacher as teacher } from "#school/npcs/registry";
+import { Children } from "#school/supervisor/children";
+import { VoiceTts } from "#school/voice/voice-tts";
+import { Clock, Effect, Queue, Random, Schema } from "effect";
+import { join } from "node:path";
+
+const PREPARATION_MS = 10 * 60 * 1000;
+const ANNOUNCEMENT_MS = 5 * 60 * 1000;
+const QUESTION_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_TOPIC_ATTEMPTS = 3;
+const MIN_WORDS = 550;
+const MAX_WORDS = 950;
+const ORDER_TIMEOUT_MS = 30_000;
+
+/** Time to read a message when there is no voice: about a word every 350 ms, between 4 and 45 seconds */
+export const readingDelayMs = (text: string) => Math.min(45_000, Math.max(4_000, text.split(/\s+/u).length * 350));
+
+/** A staff member who knows the subject may be the single guest of a course */
+export const pickGuest = (staff: readonly NpcDefinition[], topic: Topic) => staff.find((member) => member.subjects.some((subject) => topic.category.includes(subject) || topic.label.toLowerCase().includes(subject)));
+
+/** Prepare and give one course: sources, script, slides, audio, thread, then the lesson turn by turn (startAt undefined: right now) */
+export const runCourse = Effect.fn("runCourse")(function* (startAt: number | undefined) {
+  const children = yield* Children;
+  const db = yield* SchoolDb;
+  const ai = yield* SchoolAi;
+  const tts = yield* VoiceTts;
+  const audioDir = yield* schoolEnv.SCHOOL_AUDIO_DIR;
+  const parentChannelId = COURSE_PARENT_CHANNEL_ID;
+  const config = yield* readConfig();
+  const turnLimit = Math.min(config.agentTurnLimit, HARD_TURN_LIMIT);
+  let voiceMode = (yield* schoolEnv.SCHOOL_VOICE_ENABLED) && tts.enabled;
+
+  // Check that the school can open: not paused, the teacher and at least two students online:
+  if (yield* readFlag("paused")) return yield* Effect.logInfo("Course skipped: the school is paused");
+  const readyIds = yield* children.ready();
+  const onlineStudents = ALL_NPCS.filter((npc) => npc.kind === "student" && readyIds.includes(npc.id));
+  if (!readyIds.includes(teacher.id) || onlineStudents.length < 2) return yield* Effect.logWarning("Course skipped: the teacher and two students must be online");
+
+  // Draw topics until one has two reliable sources and a script that agrees with them (a rejected topic is set aside for good):
+  const askers = (yield* Random.shuffle(onlineStudents)).slice(0, 2);
+  let prepared: { topic: Topic; sources: Source[]; script: CourseScript } | undefined;
+  for (let attempt = 0; attempt < MAX_TOPIC_ATTEMPTS && prepared === undefined; attempt += 1) {
+    const topic = yield* claimTopic();
+    if (topic === undefined) return yield* Effect.logWarning("Course skipped: no topic left, add some to the catalogue");
+
+    const sources = yield* gatherSources(topic.label).pipe(Effect.catch((error) => Effect.as(Effect.logWarning(`Sources failed for ${topic.slug}: ${error.message}`), [])));
+    if (sources.length < 2) {
+      yield* setTopicAside(topic.slug);
+      continue;
+    }
+
+    const outcome = yield* writeCourseScript({ teacher, topic: topic.label, sources, students: askers }).pipe(
+      Effect.map((script) => ({ script, error: undefined })),
+      Effect.catch((error) => Effect.succeed({ script: undefined, error })),
+    );
+    if (outcome.error?._tag === "SchoolAiBudgetError") {
+      yield* releaseTopic(topic.slug);
+      return yield* Effect.logWarning("Course skipped: the school AI budget is spent");
+    }
+    const script = outcome.script;
+    const words = script === undefined ? 0 : spokenWords(script);
+    const askerIds = askers.map((student) => student.id);
+    const questionsValid = script !== undefined && script.questions[0].studentId !== script.questions[1].studentId && script.questions.every((question) => askerIds.includes(question.studentId));
+    if (script === undefined || !script.sourcesAgree || words < MIN_WORDS || words > MAX_WORDS || !questionsValid) {
+      yield* Effect.logWarning(`Topic ${topic.slug} rejected (script ${script === undefined ? "missing" : `${String(words)} words, sources agree: ${String(script.sourcesAgree)}, questions valid: ${String(questionsValid)}`})`);
+      yield* setTopicAside(topic.slug);
+      continue;
+    }
+    prepared = { topic, sources, script };
+  }
+  if (prepared === undefined) return yield* Effect.logWarning("Course skipped: no topic could be prepared");
+  const { topic, sources, script } = prepared;
+
+  // Lay the script out as eight turns, write the sources line and draw the slides:
+  const sourcesText = `**Sources :**\n${sources.map((source) => `- ${source.title} : ${source.url} (consulté le ${source.accessedAt.slice(0, 10)})`).join("\n")}`;
+  const turns = buildTurns(script, teacher.id, sourcesText);
+  if (turns.length !== COURSE_TURNS) {
+    yield* releaseTopic(topic.slug);
+    return yield* Effect.logError("Course skipped: the script does not make eight turns");
+  }
+  const created = yield* db.get<{ id: number }>("INSERT INTO lesson_sessions (topic_slug, status, script_json, sources_json, created_at) VALUES (?, 'prepared', ?, ?, ?) RETURNING id", topic.slug, JSON.stringify(script), JSON.stringify(sources), yield* Clock.currentTimeMillis);
+  const sessionId = created?.id ?? 0;
+  const slideFiles = writeSlides(join(audioDir, "sessions", String(sessionId)), script.slides);
+
+  // Pre-render every clip with the voice of its speaker; one failure puts the course in text only:
+  const clips: Clip[] = [];
+  if (voiceMode) {
+    for (const turn of turns) {
+      const speaker = ALL_NPCS.find((npc) => npc.id === turn.speakerId);
+      const clip = speaker === undefined ? undefined : yield* tts.render(speaker.voice, turn.text).pipe(Effect.catch((error) => Effect.as(Effect.logWarning(`Voice rendering failed, course in text only: ${error.message}`), undefined)));
+      if (clip === undefined) {
+        voiceMode = false;
+        break;
+      }
+      clips.push(clip);
+    }
+    if (voiceMode) yield* Effect.logInfo(`Course audio: ${String(Math.round(clips.reduce((sum, clip) => sum + clip.durationMs, 0) / 1000))}s`);
+  }
+  yield* db.run("UPDATE lesson_sessions SET timing_json = ?, audio_paths_json = ? WHERE id = ?", JSON.stringify(clips.map((clip) => clip.durationMs)), JSON.stringify(clips.map((clip) => clip.file)), sessionId);
+
+  // Announce five minutes before the start, then wait for the start (a human request starts at once):
+  if (startAt !== undefined) {
+    yield* Effect.sleep(Math.max(0, startAt - ANNOUNCEMENT_MS - (yield* Clock.currentTimeMillis)));
+    yield* children.request(teacher.id, { type: "say", channelId: parentChannelId, text: `Cours dans cinq minutes : **${topic.label}**. Rendez-vous dans le fil du cours.`, files: [], scopeIds: [`channel:${parentChannelId}`] }, ORDER_TIMEOUT_MS).pipe(
+      Effect.catch((error) => Effect.logWarning(`Announcement not sent: ${error.message}`)),
+    );
+    yield* Effect.sleep(Math.max(0, startAt - (yield* Clock.currentTimeMillis)));
+  }
+
+  // Draw an existing voice channel (never create one), or skip the course:
+  let roomId: string | undefined;
+  if (voiceMode) {
+    const picked = yield* children.request(teacher.id, { type: "pickVoiceRoom", botsNeeded: readyIds.length }, ORDER_TIMEOUT_MS);
+    if (picked === undefined || picked === "none") {
+      yield* releaseTopic(topic.slug);
+      yield* db.run("UPDATE lesson_sessions SET status = 'skipped' WHERE id = ?", sessionId);
+      return yield* Effect.logWarning("Course skipped: no eligible voice channel");
+    }
+    roomId = picked;
+  }
+
+  // Open the course thread (the only Discord write of the school, checked by the charter), and use the topic for good:
+  const threadId = yield* children.request(teacher.id, { type: "createThread", name: `Cours — ${topic.label}`.slice(0, 100) }, ORDER_TIMEOUT_MS);
+  if (threadId === undefined) {
+    yield* releaseTopic(topic.slug);
+    return yield* Effect.logWarning("Course skipped: no thread was created");
+  }
+  yield* markTopicUsed(topic.slug, sessionId, JSON.stringify(sources));
+  yield* db.run("UPDATE lesson_sessions SET status = 'running', thread_id = ?, voice_channel_id = ? WHERE id = ?", threadId, roomId ?? null, sessionId);
+
+  // Everyone online joins the voice channel, one after the other:
+  const participants = ALL_NPCS.filter((npc) => readyIds.includes(npc.id));
+  const joined: string[] = [];
+  if (roomId !== undefined) {
+    for (const npc of participants) {
+      const ok = yield* children.request(npc.id, { type: "join", channelId: roomId }, ORDER_TIMEOUT_MS).pipe(Effect.as(true), Effect.catch(() => Effect.succeed(false)));
+      if (ok) joined.push(npc.id);
+      else if (npc.id === teacher.id) voiceMode = false;
+      yield* Effect.sleep("2 seconds");
+    }
+  }
+  const leaveAll = Effect.forEach(joined, (npcId) => children.request(npcId, { type: "leave" }, ORDER_TIMEOUT_MS).pipe(Effect.ignore), { discard: true });
+
+  // Maybe a staff member walks in after one of the teacher's explanations (only when the turn limit leaves room for it):
+  const interludeChance = config.interludeChance;
+  const interludeAfter = turnLimit >= COURSE_TURNS + INTERLUDE_TURNS && (yield* Random.next) < interludeChance ? (yield* Random.shuffle([1, 4, 6]))[0] : undefined;
+  const alertInstead = (yield* Random.next) < config.alertShare;
+  let extraTurns = 0;
+
+  // Give the lesson turn by turn: the message with its slide in the thread, and the clip in the voice channel:
+  yield* Effect.gen(function* () {
+    for (const [index, turn] of turns.entries()) {
+      const slideFile = turn.slide === undefined ? undefined : slideFiles[turn.slide];
+      const say = children.request(turn.speakerId, { type: "say", channelId: threadId, text: turn.text, files: slideFile === undefined ? [] : [slideFile], scopeIds: [`thread:${threadId}`] }, ORDER_TIMEOUT_MS);
+      const clip = clips[index];
+      const speak = voiceMode && roomId !== undefined && clip !== undefined ? children.request(turn.speakerId, { type: "play", file: clip.file, scopeId: `voice:${roomId}` }, clip.durationMs + ORDER_TIMEOUT_MS) : Effect.sleep(readingDelayMs(turn.text));
+      yield* Effect.all([say, speak], { concurrency: 2, discard: true });
+      yield* Effect.sleep("2 seconds");
+
+      // The visit of a staff member (a failure only skips the scene, the course goes on):
+      if (index === interludeAfter) {
+        extraTurns += yield* (alertInstead ? playAlert : playInterlude)({
+          threadId,
+          roomId,
+          tts,
+          staff: ALL_NPCS.filter((npc) => npc.kind === "staff" && readyIds.includes(npc.id)),
+          students: onlineStudents,
+        }).pipe(Effect.catch((error) => Effect.as(Effect.logWarning(`Interlude skipped: ${String(error)}`), 0)));
+      }
+    }
+
+    // Answer the questions the humans wrote in the thread, once (their messages gave the agents a fresh start):
+    const written = yield* children.request(teacher.id, { type: "readHumanMessages", channelId: threadId }, ORDER_TIMEOUT_MS);
+    const questions = written === undefined ? [] : yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Schema.String)))(written);
+    if (questions.length > 0) {
+      const answer = yield* ai.generate({
+        npcId: teacher.id,
+        instructions: `${teacher.persona}\nRéponds en quatre phrases au plus aux questions des élèves, uniquement avec ce que disent les sources. Si elles ne répondent pas, dis-le et renvoie aux sources.`,
+        conversation: `Sources :\n${sources.map((source) => source.text).join("\n\n")}\n\nQuestions :\n${questions.join("\n")}`,
+      });
+      yield* children.request(teacher.id, { type: "say", channelId: threadId, text: answer.text, files: [], scopeIds: [`thread:${threadId}`] }, ORDER_TIMEOUT_MS);
+    }
+
+    // A guest of the school adds a short remark, only when the turn limit leaves room after the eight turns of the course:
+    const guest = turnLimit > COURSE_TURNS + extraTurns ? pickGuest(ALL_NPCS.filter((npc) => npc.kind === "staff" && readyIds.includes(npc.id)), topic) : undefined;
+    if (guest !== undefined) {
+      const remark = yield* ai.generate({ npcId: guest.id, instructions: `${guest.persona}\nTu passes en fin de cours sur « ${topic.label} ». Fais une remarque courte (deux phrases) liée à ton métier, sans énoncer de chiffre ni de date.`, conversation: "Dis ta remarque aux élèves." });
+      yield* children.request(guest.id, { type: "say", channelId: threadId, text: remark.text, files: [], scopeIds: [`thread:${threadId}`] }, ORDER_TIMEOUT_MS);
+    }
+  }).pipe(Effect.ensuring(leaveAll));
+
+  // The reference questions feed the next evaluations: each student will ask one of them to humans:
+  for (const [index, student] of onlineStudents.entries()) {
+    const question = script.questions[index % 2];
+    if (question === undefined) continue;
+    yield* openQuestion({ npcId: student.id, subject: topic.category, lessonSessionId: sessionId, question: question.question, referenceAnswer: question.referenceAnswer, ttlMs: QUESTION_TTL_MS });
+  }
+  yield* db.run("UPDATE lesson_sessions SET status = 'done' WHERE id = ?", sessionId);
+  yield* Effect.logInfo(`Course ${String(sessionId)} given: ${topic.label}`);
+});
+
+/** Plan courses forever: wait for the next slot (or a human request), then run the course */
+export const courseLoop = Effect.gen(function* () {
+  const children = yield* Children;
+  yield* seedTopics();
+  yield* Effect.forever(Effect.gen(function* () {
+    // The planning is read at each course, so a change made with /config applies to the next one:
+    const config = yield* readConfig();
+    const window = { intervalMinutes: config.courseIntervalMinutes, jitterMinutes: config.courseJitterMinutes, startHour: config.courseStartHour, endHour: config.courseEndHour, timeZone: config.timeZone };
+    const now = yield* Clock.currentTimeMillis;
+    const startAt = nextCourseAt(now, window, yield* Random.next);
+    yield* Effect.logInfo(`Next course at ${new Date(startAt).toISOString()}`);
+
+    // Wake up ten minutes before the slot, or at once when a human asks for a course:
+    const requested = yield* Effect.raceFirst(
+      Effect.sleep(Math.max(0, startAt - now - PREPARATION_MS)).pipe(Effect.as(false)),
+      Queue.take(children.courseRequests).pipe(Effect.as(true)),
+    );
+    yield* runCourse(requested ? undefined : startAt).pipe(Effect.catchCause((cause) => Effect.logError("Course failed:", cause)));
+  }));
+});

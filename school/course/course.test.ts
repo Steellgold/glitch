@@ -1,0 +1,87 @@
+import type { CourseScript } from "#school/course/script";
+import { assert, describe, it } from "@effect/vitest";
+import { readingDelayMs } from "#school/course/director";
+import { nextCourseAt } from "#school/course/schedule";
+import { buildTurns, COURSE_TURNS, spokenWords } from "#school/course/script";
+import { wrapText } from "#school/course/slides";
+import { isQuietHour, splitMessage } from "#school/runtime/npc";
+
+const window = { intervalMinutes: 180, jitterMinutes: 30, startHour: 9, endHour: 23, timeZone: "Europe/Paris" };
+const parisHour = (timestamp: number) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hourCycle: "h23", hour: "2-digit" }).format(new Date(timestamp)));
+
+const script: CourseScript = {
+  sourcesAgree: true,
+  intro: "Bonjour a tous.",
+  parts: ["Premiere partie.", "Deuxieme partie.", "Troisieme partie."],
+  conclusion: "Merci.",
+  homework: "Relire.",
+  slides: [{ title: "A", bullets: ["a"] }, { title: "B", bullets: ["b"] }, { title: "C", bullets: ["c"] }, { title: "D", bullets: ["d"] }],
+  questions: [
+    { studentId: "leo", question: "Pourquoi ?", teacherAnswer: "Parce que.", referenceAnswer: "r1" },
+    { studentId: "tom", question: "Comment ?", teacherAnswer: "Comme ca.", referenceAnswer: "r2" },
+  ],
+};
+
+describe("nextCourseAt", () => {
+  it("keeps courses inside the daily window, about three hours apart", () => {
+    // 12:00 in Paris in winter (11:00 UTC):
+    const noon = Date.UTC(2026, 0, 15, 11);
+    for (const random of [0, 0.25, 0.5, 0.75, 1]) {
+      const next = nextCourseAt(noon, window, random);
+      const hour = parisHour(next);
+      assert.isTrue(hour >= 9 && hour < 23);
+      assert.isAtLeast(next - noon, 150 * 60_000);
+      assert.isAtMost(next - noon, 210 * 60_000);
+    }
+  });
+
+  it("moves a slot after closing time to the next morning, and a slot before opening to the morning", () => {
+    const evening = Date.UTC(2026, 0, 15, 21);
+    const next = nextCourseAt(evening, window, 0.5);
+    assert.isAbove(next - evening, 8 * 60 * 60_000);
+    assert.isTrue(parisHour(next) >= 9 && parisHour(next) < 23);
+
+    const night = Date.UTC(2026, 0, 15, 0);
+    const morning = nextCourseAt(night, window, 0.5);
+    assert.strictEqual(parisHour(morning), 9);
+  });
+});
+
+describe("course script", () => {
+  it("lays out exactly eight turns, so the limit of ten agent turns is never reached", () => {
+    const turns = buildTurns(script, "professeur", "Sources");
+    assert.strictEqual(turns.length, COURSE_TURNS);
+    assert.deepStrictEqual(turns.map((turn) => turn.speakerId), ["professeur", "professeur", "leo", "professeur", "professeur", "tom", "professeur", "professeur"]);
+    assert.strictEqual(turns[0]?.slide, 0);
+    assert.isTrue(turns[0]?.text.includes("Sources"));
+    assert.isUndefined(turns[2]?.slide);
+  });
+
+  it("counts the spoken words of the teacher", () => {
+    assert.strictEqual(spokenWords(script), 3 + 2 + 2 + 2 + 1);
+  });
+});
+
+describe("text helpers", () => {
+  it("wraps text on spaces", () => {
+    assert.deepStrictEqual(wrapText("un deux trois quatre", 9), ["un deux", "trois", "quatre"]);
+    assert.deepStrictEqual(wrapText("extraordinairement", 5), ["extraordinairement"]);
+  });
+
+  it("splits a long message under the Discord limit without losing words", () => {
+    const text = Array.from({ length: 600 }, (_, index) => `mot${String(index)}`).join(" ");
+    const parts = splitMessage(text, 1900);
+    assert.isTrue(parts.every((part) => part.length <= 1900));
+    assert.strictEqual(parts.join(" "), text);
+  });
+
+  it("keeps the reading delay between four and forty-five seconds", () => {
+    assert.strictEqual(readingDelayMs("ok"), 4000);
+    assert.strictEqual(readingDelayMs(Array.from({ length: 500 }, () => "mot").join(" ")), 45_000);
+  });
+
+  it("is quiet outside the school hours", () => {
+    assert.isTrue(isQuietHour(Date.UTC(2026, 0, 15, 2), window));
+    assert.isFalse(isQuietHour(Date.UTC(2026, 0, 15, 11), window));
+  });
+});
