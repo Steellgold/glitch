@@ -4,6 +4,16 @@ WORKDIR /app
 # Fonts for the charts of /stats (Alpine ships none):
 RUN apk add --no-cache fontconfig ttf-dejavu
 
+# Voices of the school bots: ffmpeg, the Piper text-to-speech binary (built for glibc, hence gcompat on Alpine) and its French voices:
+RUN apk add --no-cache ffmpeg curl gcompat libstdc++
+RUN mkdir -p /opt/piper /opt/voices \
+  && curl -fsSL https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz | tar -xz -C /opt \
+  && for voice in gilles/low/fr_FR-gilles-low siwis/low/fr_FR-siwis-low siwis/medium/fr_FR-siwis-medium upmc/medium/fr_FR-upmc-medium mls/medium/fr_FR-mls-medium tom/medium/fr_FR-tom-medium; do \
+    curl -fsSL -o /opt/voices/$(basename $voice).onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/$voice.onnx \
+    && curl -fsSL -o /opt/voices/$(basename $voice).onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/$voice.onnx.json; \
+  done
+ENV PIPER_BINARY=/opt/piper/piper VOICES_DIR=/opt/voices TTS_ENGINE=piper
+
 # Install PNPM:
 RUN npm install -g pnpm@11.25.0
 
