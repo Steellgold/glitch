@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1
 
-FROM node:26-alpine
+FROM node:26-slim
 WORKDIR /app
 
 # System packages change rarely, so this layer stays cached across code deploys:
-# Fonts for the charts of /stats (Alpine ships none), curl for Piper, gcompat for its glibc build:
-RUN apk add --no-cache fontconfig ttf-dejavu curl gcompat libstdc++ || (sleep 5 && apk add --no-cache fontconfig ttf-dejavu curl gcompat libstdc++)
+# Fonts for the charts of /stats, curl for Piper (Debian, not Alpine: Piper's onnxruntime aborts on musl even with gcompat):
+RUN apt-get update && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core curl ca-certificates && rm -rf /var/lib/apt/lists/*
 
 # Voices of the school bots: downloads are kept in a BuildKit cache mount and copied into the image, so a deploy never downloads them again:
 RUN --mount=type=cache,id=piper,target=/tmp/piper-cache \
