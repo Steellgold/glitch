@@ -8,7 +8,7 @@ import { INTERLUDE_TURNS, playInterlude } from "#school/course/interlude";
 import { nextCourseAt } from "#school/course/schedule";
 import { buildTurns, COURSE_TURNS, spokenWords, writeCourseScript } from "#school/course/script";
 import { writeSlides } from "#school/course/slides";
-import { gatherSources } from "#school/course/sources";
+import { fetchIllustration, gatherSources } from "#school/course/sources";
 import { COURSE_PARENT_CHANNEL_ID, schoolEnv } from "#school/env";
 import { HARD_TURN_LIMIT } from "#school/integrations/agent-charter";
 import { openQuestion, readFlag } from "#school/integrations/notebook.helper";
@@ -98,7 +98,8 @@ export const runCourse = Effect.fn("runCourse")(function* (startAt: number | und
   }
   const created = yield* db.get<{ id: number }>("INSERT INTO lesson_sessions (topic_slug, status, script_json, sources_json, created_at) VALUES (?, 'prepared', ?, ?, ?) RETURNING id", topic.slug, JSON.stringify(script), JSON.stringify(sources), yield* Clock.currentTimeMillis);
   const sessionId = created?.id ?? 0;
-  const slideFiles = writeSlides(join(audioDir, "sessions", String(sessionId)), script.slides);
+  const illustration = script.slides.some((slide) => slide.illustration === true) ? yield* fetchIllustration(sources) : undefined;
+  const slideFiles = yield* Effect.promise(() => writeSlides(join(audioDir, "sessions", String(sessionId)), script.slides, illustration));
 
   // Pre-render every clip with the voice of its speaker; one failure puts the course in text only:
   const clips: Clip[] = [];
@@ -138,7 +139,7 @@ export const runCourse = Effect.fn("runCourse")(function* (startAt: number | und
   }
 
   // Open the course thread (the only Discord write of the school, checked by the charter), and use the topic for good:
-  const threadId = yield* children.request(teacher.id, { type: "createThread", name: `Cours — ${topic.label}`.slice(0, 100) }, ORDER_TIMEOUT_MS);
+  const threadId = yield* children.request(teacher.id, { type: "createThread", name: `Session du ${new Date(yield* Clock.currentTimeMillis).toLocaleDateString("fr-FR", { timeZone: config.timeZone })} : ${topic.label}`.slice(0, 100) }, ORDER_TIMEOUT_MS);
   if (threadId === undefined) {
     yield* releaseTopic(topic.slug);
     return yield* Effect.logWarning("Course skipped: no thread was created");

@@ -71,6 +71,7 @@ export const PERSONALITIES: Readonly<Record<string, Personality>> = {
     ],
   },
   cantinier: {
+    discordId: "1585288635194802296",
     character: "Ta façon de penser : nourrir les gens est un art. Ta façon de parler : chaleureuse, gourmande, tu appelles les élèves « mes petits ».",
     interludes: [
       "Tu viens demander aux élèves ce qu'ils veulent manger à midi.",

@@ -5,9 +5,9 @@ import { ALL_NPCS, enabledNpcs } from "#school/npcs/registry";
 import { Schema } from "effect";
 
 describe("registry", () => {
-  it("holds one teacher, six students and five staff members, plus the optional staff", () => {
+  it("holds one teacher, five students and five staff members, plus the optional staff", () => {
     assert.lengthOf(ALL_NPCS.filter((npc) => npc.kind === "teacher"), 1);
-    assert.lengthOf(ALL_NPCS.filter((npc) => npc.kind === "student"), 6);
+    assert.lengthOf(ALL_NPCS.filter((npc) => npc.kind === "student"), 5);
     assert.lengthOf(ALL_NPCS.filter((npc) => npc.kind === "staff"), 5 + 6);
   });
 

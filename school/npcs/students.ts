@@ -116,27 +116,4 @@ export const max = defineNpc({
   tools: [recallNotebook],
 });
 
-/** Noah, the geek: code, digital, games and AI */
-export const noah = defineNpc({
-  id: "noah",
-  kind: "student",
-  displayName: "Noah",
-  tokenEnv: "ELEVE_6_BOT_TOKEN",
-  persona: "Tu es Noah, le geek : casque audio, capuche, malin. Tu poses des questions sur le code, le numérique, les jeux vidéo et l'IA, et tu as toujours une référence technique.",
-  subjects: ["technologie", "jeux vidéo", "sciences"],
-  credulity: 0.35,
-  confidence: 0.75,
-  distortsAnswers: false,
-  spontaneousRate: 0.3,
-  cooldownMinutes: 20,
-  voice: { model: "fr_FR-mls-medium", rate: 1.05, speaker: 1, key: "noah" },
-  lines: {
-    interrupt: ["Monsieur, petite question technique, ça ne sera pas long."],
-    plead: ["Y a un dev dans la salle ? J'ai besoin d'aide.", "Toujours pas de réponse... mon ping est meilleur que ça.", "Allez, un petit effort, je rame là."],
-    thanks: ["Merci, c'est commité dans mon cahier."],
-    giveUp: ["Timeout. Je me déconnecte."],
-  },
-  tools: [recallNotebook],
-});
-
-export const students = [leo, mia, tom, zoe, max, noah];
+export const students = [leo, mia, tom, zoe, max];

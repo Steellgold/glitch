@@ -2,6 +2,7 @@ import type { ConfigKey } from "#school/integrations/school-config";
 import type { ChatInputCommandInteraction } from "discord.js";
 import { tryDiscord } from "#core/discord.client";
 import { trigger } from "#core/trigger";
+import { OWNER_ID } from "#school/env";
 import { AgentCharter } from "#school/integrations/agent-charter";
 import { averageScore, forgetUserData, liarsBoard, readFlag, saveEvaluation, saveGrade, scoreFor, studentAverage, ungradedBeliefs, writeFlag } from "#school/integrations/notebook.helper";
 import { SchoolAi } from "#school/integrations/school-ai.client";
@@ -22,8 +23,9 @@ const studentOption = (option: import("discord.js").SlashCommandStringOption) =>
 const commandDefinitions = [
   new SlashCommandBuilder().setName("cours").setDescription("Demande au professeur de donner un cours maintenant").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   new SlashCommandBuilder().setName("pause").setDescription("Met l'école en pause ou la rouvre (plus de cours ni de remarques spontanées)").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
-  new SlashCommandBuilder().setName("config").setDescription("Règle l'école").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-    .addSubcommand((subcommand) => subcommand.setName("comportement").setDescription("Limite de messages, visites, alertes et budget IA"))
+  new SlashCommandBuilder().setName("config").setDescription("Règle l'école")
+    .addSubcommand((subcommand) => subcommand.setName("comportement").setDescription("Limite de messages, visites et alertes"))
+    .addSubcommand((subcommand) => subcommand.setName("ia").setDescription("Budgets IA : requêtes par jour et neurones Cloudflare"))
     .addSubcommand((subcommand) => subcommand.setName("planning").setDescription("Rythme, horaires et fuseau des cours")),
   new SlashCommandBuilder().setName("interro").setDescription("Le professeur corrige ce que les élèves ont retenu"),
   new SlashCommandBuilder().setName("sources").setDescription("Les sources du dernier cours"),
@@ -50,11 +52,11 @@ export const commandsTrigger = Effect.gen(function* () {
   yield* trigger.discordEvent({
     eventName: "interactionCreate",
     handler: (interaction) => Effect.gen(function* () {
-      // A /config modal was submitted: check every value, then save them all or none (needs the Manage Server permission):
+      // A /config modal was submitted: check every value, then save them all or none (only the owner may confirm):
       if (interaction.isModalSubmit()) {
         const group = interaction.customId.replace("config:", "");
         if (!interaction.customId.startsWith("config:") || !(group in CONFIG_GROUPS)) return;
-        if (interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild) !== true) return yield* tryDiscord(() => interaction.reply({ content: "Il faut la permission de gérer le serveur.", flags: "Ephemeral" }));
+        if (interaction.user.id !== OWNER_ID) return yield* tryDiscord(() => interaction.reply({ content: "Désolé, vous ne pouvez pas faire ça : seul le propriétaire peut valider un changement.", flags: "Ephemeral" }));
         const values: Partial<Record<ConfigKey, number | string>> = {};
         const problems: string[] = [];
         for (const key of CONFIG_GROUPS[group as keyof typeof CONFIG_GROUPS]) {
@@ -75,9 +77,8 @@ export const commandsTrigger = Effect.gen(function* () {
       if (!interaction.isChatInputCommand()) return;
       const db = yield* SchoolDb;
 
-      // Open the modal of a /config group with the current values (needs the Manage Server permission):
+      // Open the modal of a /config group with the current values (open to everyone, only the owner may confirm):
       if (interaction.commandName === "config") {
-        if (interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild) !== true) return yield* reply(interaction, "Il faut la permission de gérer le serveur.", true);
         const group = interaction.options.getSubcommand();
         if (!(group in CONFIG_GROUPS)) return;
         const current = yield* readConfig();

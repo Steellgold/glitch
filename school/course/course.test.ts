@@ -3,7 +3,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { readingDelayMs } from "#school/course/director";
 import { nextCourseAt } from "#school/course/schedule";
 import { buildTurns, COURSE_TURNS, spokenWords } from "#school/course/script";
-import { wrapText } from "#school/course/slides";
+import { parseMarkup, wrapText } from "#school/course/slides";
 import { isQuietHour, splitMessage } from "#school/runtime/npc";
 
 const window = { intervalMinutes: 180, jitterMinutes: 30, startHour: 9, endHour: 23, timeZone: "Europe/Paris" };
@@ -66,6 +66,17 @@ describe("text helpers", () => {
   it("wraps text on spaces", () => {
     assert.deepStrictEqual(wrapText("un deux trois quatre", 9), ["un deux", "trois", "quatre"]);
     assert.deepStrictEqual(wrapText("extraordinairement", 5), ["extraordinairement"]);
+  });
+
+  it("reads the light markup of the slides", () => {
+    const words = parseMarkup("un **gros** mot, ==à retenir== et ~~faux~~*!*");
+    assert.deepStrictEqual(words.map((word) => word.text), ["un", "gros", "mot,", "à", "retenir", "et", "faux", "!"]);
+    assert.isTrue(words[1]?.bold);
+    assert.isFalse(words[2]?.bold);
+    assert.isTrue(words[4]?.mark);
+    assert.isTrue(words[6]?.strike);
+    assert.isTrue(words[7]?.glued);
+    assert.isFalse(words[2].glued);
   });
 
   it("splits a long message under the Discord limit without losing words", () => {

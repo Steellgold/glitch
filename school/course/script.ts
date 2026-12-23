@@ -11,7 +11,7 @@ export const CourseScript = Schema.Struct({
   parts: Schema.Tuple([Schema.String, Schema.String, Schema.String]),
   conclusion: Schema.String,
   homework: Schema.String,
-  slides: Schema.Array(Schema.Struct({ title: Schema.String, bullets: Schema.Array(Schema.String) })),
+  slides: Schema.Array(Schema.Struct({ title: Schema.String, bullets: Schema.Array(Schema.String), illustration: Schema.optionalKey(Schema.Boolean) })),
   questions: Schema.Tuple([
     Schema.Struct({ studentId: Schema.String, question: Schema.String, teacherAnswer: Schema.String, referenceAnswer: Schema.String }),
     Schema.Struct({ studentId: Schema.String, question: Schema.String, teacherAnswer: Schema.String, referenceAnswer: Schema.String }),
@@ -83,9 +83,9 @@ Règles :
 - Appuie-toi UNIQUEMENT sur les sources fournies. N'invente aucun fait, aucune date, aucun chiffre qui n'y figure pas.
 - Si les sources se contredisent sur un fait important, mets "sourcesAgree" à false.
 - Le texte parlé (intro, parts[0..2], conclusion) fait entre 650 et 780 mots au total : accroche, trois parties claires avec un point de contrôle chacune, puis conclusion. Écris pour être dit à voix haute, sans listes ni markdown.
-- 4 à 6 slides : titre court et 2 à 4 puces courtes.
+- 4 à 6 slides : titre court et 2 à 4 puces courtes. Les puces peuvent être mises en forme : **gras** pour un terme clé, *italique* pour un mot étranger ou un titre d'œuvre, ==surligné== pour LA chose à retenir, ~~barré~~ pour une idée reçue fausse. Pas d'autre markdown. Mets "illustration": true sur une ou deux slides où la photo de l'article aide à comprendre (au plus deux).
 - Deux questions d'interruption pour deux élèves différents, choisis parmi ceux ci-dessous, adaptées à leur personnalité. "question" est dite par l'élève (une ou deux phrases, elle commence par une interpellation comme « Attendez, s'il vous plaît monsieur ! »), "teacherAnswer" est la réponse parlée du professeur (3 à 4 phrases), "referenceAnswer" est la vraie réponse en une phrase, vérifiable dans les sources.
 Élèves disponibles :
 ${studentsText}`;
-  return yield* ai.generateJson({ npcId: input.teacher.id, instructions, conversation: sourcesText, schema: CourseScript });
+  return yield* ai.generateJson({ npcId: input.teacher.id, instructions, conversation: sourcesText, maxOutputTokens: 3000, schema: CourseScript });
 });
