@@ -8,7 +8,7 @@ Group of Discord bots playing a school. Start with `BOTS=school` or `BOTS=glitch
 - Max 10 consecutive agent messages without a human in the same place; shared SQLite counter reset by a human message.
 - No channel, role or webhook creation; only course threads are allowed.
 - No mentions in sent messages (`allowedMentions: { parse: [] }`).
-- Voice only in existing voice channels of the AGENTS category. No DMs.
+- Voice only in existing voice channels of the AGENTS and VOCAUX categories (`AUTHORIZED_VOICE_CATEGORIES`). No DMs.
 - In the AGENTS category, answer mentions and direct replies. Elsewhere, do nothing.
 - Remember what humans say only in the class channel.
 

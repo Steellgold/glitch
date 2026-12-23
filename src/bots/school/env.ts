@@ -13,8 +13,9 @@ export const AGENTS_CATEGORY_ID = "1574094410830844105";
 /** The only person who can confirm a /config change */
 export const OWNER_ID = "504392983244832780";
 export const COURSE_PARENT_CHANNEL_ID = "1585266254061633608";
-/** Categories whose existing voice channels may be drawn for a course: the AGENTS category */
-export const AUTHORIZED_VOICE_CATEGORIES: readonly string[] = [AGENTS_CATEGORY_ID];
+/** Categories whose existing voice channels may be drawn for a course: the AGENTS category and the VOCAUX category */
+export const VOICE_CATEGORY_ID = "1572558769139752960";
+export const AUTHORIZED_VOICE_CATEGORIES: readonly string[] = [AGENTS_CATEGORY_ID, VOICE_CATEGORY_ID];
 
 /** Environment variables of the school, read where they are used and validated together at startup */
 export const schoolEnv = {
