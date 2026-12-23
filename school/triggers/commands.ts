@@ -141,7 +141,10 @@ export const commandsTrigger = Effect.gen(function* () {
       if (interaction.commandName === "classe") {
         yield* tryDiscord(() => interaction.deferReply());
         // One card per message (a message holds at most 40 components, so the staff goes in a second one), a separator between two characters:
-        const groups = [ALL_NPCS.filter((npc) => npc.kind !== "staff"), ALL_NPCS.filter((npc) => npc.kind === "staff")];
+        // (only the bots that have a token: the supervisor lists them in SCHOOL_ACTIVE_NPCS):
+        const active = (process.env.SCHOOL_ACTIVE_NPCS ?? "").split(",");
+        const present = ALL_NPCS.filter((npc) => active.includes(npc.id));
+        const groups = [present.filter((npc) => npc.kind !== "staff"), present.filter((npc) => npc.kind === "staff")].filter((group) => group.length > 0);
         const cards = groups.map(() => new ContainerBuilder());
         for (const [index, group] of groups.entries()) {
           for (const npc of group) {

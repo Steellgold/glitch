@@ -40,7 +40,7 @@ export class Children extends Context.Service<Children, {
       if (processes.has(npcId)) return;
       // The child gets its own token and no other bot token:
       const environment = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.endsWith("_BOT_TOKEN")));
-      const child = fork(entry, [], { env: { ...environment, SCHOOL_NPC_ID: npcId, SCHOOL_NPC_TOKEN: token }, execArgv: ["--import", "@swc-node/register/esm-register"] });
+      const child = fork(entry, [], { env: { ...environment, SCHOOL_ACTIVE_NPCS: enabledNpcs(process.env).map((npc) => npc.id).join(","), SCHOOL_NPC_ID: npcId, SCHOOL_NPC_TOKEN: token }, execArgv: ["--import", "@swc-node/register/esm-register"] });
       processes.set(npcId, child);
       // The process loads its code at once but waits for this signal to log in (the others wait for the main bot):
       if (npcId === mainId || readyIds.has(mainId)) child.send({ type: "go" });
