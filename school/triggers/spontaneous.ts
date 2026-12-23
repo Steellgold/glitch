@@ -7,7 +7,7 @@ import { SchoolAi } from "#school/integrations/school-ai.client";
 import { readConfig } from "#school/integrations/school-config";
 import { SchoolDb } from "#school/integrations/school-db.client";
 import { describeChannel } from "#school/runtime/channel-info";
-import { recentHistory, schoolInstructions } from "#school/runtime/chat";
+import { DEFAULT_MEMORY, recentHistory, schoolInstructions } from "#school/runtime/chat";
 import { ChannelActivity, CurrentNpc, isQuietHour } from "#school/runtime/npc";
 import { firstWaitMs, pleadDelayMs, pleadLine, QUESTION_TIMEOUT_MS } from "#school/voice/voice-question";
 import { Clock, Effect, Random } from "effect";
@@ -95,7 +95,7 @@ export const spontaneousTrigger = Effect.gen(function* () {
       }
 
       // Otherwise make a short remark in character about the conversation:
-      const history = yield* recentHistory(channel);
+      const history = yield* recentHistory(channel, npc.memory ?? DEFAULT_MEMORY);
       const result = yield* (yield* SchoolAi).generate({
         npcId: npc.id,
         instructions: schoolInstructions(npc),

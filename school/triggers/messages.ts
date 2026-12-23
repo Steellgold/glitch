@@ -8,7 +8,7 @@ import { AgentCharter, CharterSilenceError, decideReaction } from "#school/integ
 import { acceptProbability, closeQuestion, nextOpenQuestion, questionAnsweredBy, readFlag, rememberBelief, trustOf } from "#school/integrations/notebook.helper";
 import { SchoolAi } from "#school/integrations/school-ai.client";
 import { describeChannel } from "#school/runtime/channel-info";
-import { ABSURD_FACTS, recentHistory, schoolInstructions } from "#school/runtime/chat";
+import { ABSURD_FACTS, DEFAULT_MEMORY, recentHistory, schoolInstructions } from "#school/runtime/chat";
 import { ChannelActivity, CurrentNpc } from "#school/runtime/npc";
 import { pickRandom } from "#school/tools/shared";
 import { isExplicitAnswer } from "#school/voice/voice-question";
@@ -112,7 +112,7 @@ export const messagesTrigger = Effect.gen(function* () {
 
       // Otherwise answer in character, with the recent conversation and the tools of this NPC:
       yield* (yield* DiscordTyping).keep(message.channelId);
-      const history = yield* recentHistory(message.channel, message.id);
+      const history = yield* recentHistory(message.channel, npc.memory ?? DEFAULT_MEMORY, message.id);
       const name = message.member?.displayName ?? message.author.username;
       const result = yield* (yield* SchoolAi).generate({
         npcId: npc.id,

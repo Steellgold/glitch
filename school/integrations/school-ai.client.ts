@@ -6,6 +6,7 @@ import { AiStats } from "#core/stats.client";
 import { schoolEnv } from "#school/env";
 import { readConfig } from "#school/integrations/school-config";
 import { SchoolDb } from "#school/integrations/school-db.client";
+import { findNpc } from "#school/npcs/registry";
 import { createGateway, generateText, jsonSchema, stepCountIs, tool } from "ai";
 import { Clock, Context, Effect, Layer, Option, Redacted, Schema } from "effect";
 
@@ -36,6 +37,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const today = (now: number) => new Date(now).toISOString().slice(0, 10);
 
 /** Keep the first JSON object of a model reply, which may be wrapped in a code fence or in prose */
+/** Drop a speaker label the model writes in front of its own line ("Mia : Salut" becomes "Salut"), copying the conversation format */
+export const stripSpeakerLabel = (text: string, names: readonly string[]) => {
+  const escaped = names.map((name) => name.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`)).join("|");
+  return text.replace(new RegExp(String.raw`^\W{0,3}(?:${escaped})\W{0,3}\s*:\s*`, "iu"), "").trim();
+};
+
 export const extractJsonObject = (text: string) => {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
@@ -226,6 +233,11 @@ export class SchoolAi extends Context.Service<SchoolAi, {
       return { text: outcome.success.text.trim(), inputTokens, outputTokens } satisfies SchoolAiResult;
     });
 
+    const cleanLabel = (npcId: string, result: SchoolAiResult) => {
+      const npc = findNpc(npcId);
+      return npc === undefined ? result : { ...result, text: stripSpeakerLabel(result.text, [npc.displayName, npc.id]) };
+    };
+
     const generate = Effect.fn("SchoolAi.generate")(function* (input: GenerateInput) {
       if (disabled) return { text: "(IA désactivée)", inputTokens: 0, outputTokens: 0 } satisfies SchoolAiResult;
       if (!cloudflareReady && gatewayModel === undefined) return yield* new SchoolAiError({ message: "Neither Cloudflare nor AI_GATEWAY_API_KEY is set: the school has no AI model", cause: new Error("no key") });
@@ -234,11 +246,11 @@ export class SchoolAi extends Context.Service<SchoolAi, {
       // Cloudflare first, then the gateway when Cloudflare is missing, spent or failing:
       if (cloudflareReady) {
         const cloudflare = yield* Effect.result(viaCloudflare(input));
-        if (cloudflare._tag === "Success") return cloudflare.success;
+        if (cloudflare._tag === "Success") return cleanLabel(input.npcId, cloudflare.success);
         if (gatewayModel === undefined) return yield* cloudflare.failure;
         yield* Effect.logWarning(`Cloudflare unavailable, using the AI Gateway: ${cloudflare.failure.message}`);
       }
-      return yield* viaGateway(input);
+      return cleanLabel(input.npcId, yield* viaGateway(input));
     });
 
     const generateJson = Effect.fn("SchoolAi.generateJson")(function* <S extends Schema.Constraint>(input: Omit<GenerateInput, "tools"> & { schema: S }) {
