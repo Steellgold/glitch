@@ -1,5 +1,6 @@
 import { defineNpc } from "#school/sdk/npc";
 import { recentLessons } from "#school/tools/shared";
+import { searchWeb } from "#school/tools/web";
 
 /** The only bot that gives the main courses: serious, learned, strict but kind */
 export const teacher = defineNpc({
@@ -21,5 +22,5 @@ export const teacher = defineNpc({
     thanks: ["Merci, c'est exactement cela."],
     giveUp: ["Nous reprendrons plus tard."],
   },
-  tools: [recentLessons],
+  tools: [recentLessons, searchWeb],
 });

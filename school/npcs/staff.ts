@@ -1,6 +1,7 @@
 import { wikipediaExtract } from "#school/course/sources";
 import { defineNpc, defineTool } from "#school/sdk/npc";
 import { pickRandom } from "#school/tools/shared";
+import { findRecipe, schoolClock, searchWeb, weather } from "#school/tools/web";
 import { Effect, Schema } from "effect";
 
 const noLines = { interrupt: [], plead: [], thanks: [], giveUp: [] };
@@ -20,7 +21,7 @@ export const cpe = defineNpc({
   cooldownMinutes: 90,
   voice: { model: "fr_FR-mls-medium", rate: 1, speaker: 7, key: "cpe" },
   lines: noLines,
-  tools: [defineTool({
+  tools: [schoolClock, defineTool({
     name: "ruleReminder",
     description: "Donne un rappel du règlement de vie de l'école.",
     parameters: Schema.Struct({}),
@@ -66,7 +67,7 @@ export const librarian = defineNpc({
   cooldownMinutes: 90,
   voice: { model: "fr_FR-mls-medium", rate: 1, speaker: 4, key: "documentaliste" },
   lines: noLines,
-  tools: [defineTool({
+  tools: [searchWeb, defineTool({
     name: "searchWikipedia",
     description: "Lit le début d'un article Wikipédia en français pour vérifier une information.",
     parameters: Schema.Struct({ title: Schema.String }),
@@ -89,7 +90,7 @@ export const cook = defineNpc({
   cooldownMinutes: 120,
   voice: { model: "fr_FR-mls-medium", rate: 0.95, speaker: 6, key: "cantinier" },
   lines: noLines,
-  tools: [defineTool({
+  tools: [findRecipe, defineTool({
     name: "todaysMenu",
     description: "Donne le menu du jour de la cantine.",
     parameters: Schema.Struct({}),
@@ -112,7 +113,7 @@ export const caretaker = defineNpc({
   cooldownMinutes: 120,
   voice: { model: "fr_FR-mls-medium", rate: 0.9, speaker: 8, key: "concierge" },
   lines: noLines,
-  tools: [defineTool({
+  tools: [weather, defineTool({
     name: "sortingGuide",
     description: "Dit dans quelle poubelle jeter un objet courant.",
     parameters: Schema.Struct({ item: Schema.String }),

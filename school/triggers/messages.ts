@@ -119,6 +119,8 @@ export const messagesTrigger = Effect.gen(function* () {
         instructions: schoolInstructions(npc),
         conversation: `${history === "" ? "" : `Conversation récente :\n${history}\n\n`}Message de ${name} auquel tu réponds :\n${message.content.slice(0, 1000)}`,
         tools: npc.tools,
+        // The teacher may write a longer answer (a short research), the others stay brief:
+        ...npc.kind === "teacher" ? { maxOutputTokens: 600 } : {},
       });
       const content = result.text.replaceAll(/\s*\n+\s*/gu, " ").trim().slice(0, 2000);
       if (content === "") return;
