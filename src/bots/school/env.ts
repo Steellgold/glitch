@@ -42,7 +42,7 @@ export const schoolEnv = {
   SCHOOL_DISABLE_AI: Config.Boolean("SCHOOL_DISABLE_AI").pipe(Config.withDefault(false)),
 
   // Courses use voice (existing voice channel, audio clips) only when this is on and the voice library is installed:
-  SCHOOL_VOICE_ENABLED: Config.Boolean("SCHOOL_VOICE_ENABLED").pipe(Config.withDefault(false)),
+  SCHOOL_VOICE_ENABLED: Config.Boolean("SCHOOL_VOICE_ENABLED").pipe(Config.withDefault(true)),
   // Voice: TTS engine ("none" or "piper"), folder of the voice models and folder of the audio cache:
   SCHOOL_TTS_ENGINE: Config.String("SCHOOL_TTS_ENGINE").pipe(Config.withDefault("none")),
   SCHOOL_PIPER_BINARY: Config.String("SCHOOL_PIPER_BINARY").pipe(Config.withDefault("piper")),

@@ -72,7 +72,7 @@ After code changes run `pnpm run format --write`, `pnpm run lint`, `pnpm run ts:
 | `SCHOOL_AI_MODEL` | No | `deepseek/deepseek-v4.1-flash-1214` | Vercel AI Gateway model |
 | `SCHOOL_EXA_API_KEY` | No | — | Exa web search key |
 | `SCHOOL_DISABLE_AI` | No | `false` | Canned replies without model calls |
-| `SCHOOL_VOICE_ENABLED` | No | `false` | Enable voice courses |
+| `SCHOOL_VOICE_ENABLED` | No | `true` | Enable voice courses |
 | `SCHOOL_TTS_ENGINE` | No | `none` | `none` or `piper` |
 | `SCHOOL_PIPER_BINARY` | No | `piper` | Piper binary path |
 | `SCHOOL_VOICES_DIR` | No | `assets/voices` | Piper voice models |
