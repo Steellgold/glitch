@@ -5,7 +5,9 @@ WORKDIR /app
 RUN apk add --no-cache fontconfig ttf-dejavu
 
 # Voices of the school bots: ffmpeg, the Piper text-to-speech binary (built for glibc, hence gcompat on Alpine) and its French voices:
-RUN apk add --no-cache ffmpeg curl gcompat libstdc++
+RUN apk add --no-cache curl gcompat libstdc++
+# ffmpeg pulls about a hundred packages: retry once, apk sometimes fails with an I/O error on a busy build disk:
+RUN apk add --no-cache ffmpeg || (sleep 5 && apk add --no-cache ffmpeg)
 RUN mkdir -p /opt/piper /opt/voices \
   && curl -fsSL https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz | tar -xz -C /opt \
   && for voice in gilles/low/fr_FR-gilles-low siwis/low/fr_FR-siwis-low siwis/medium/fr_FR-siwis-medium upmc/medium/fr_FR-upmc-medium mls/medium/fr_FR-mls-medium tom/medium/fr_FR-tom-medium; do \
