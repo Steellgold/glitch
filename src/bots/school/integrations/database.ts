@@ -5,13 +5,21 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-export class SchoolDbError extends Schema.TaggedError<SchoolDbError>()("SchoolDbError", { message: Schema.String, cause: Schema.Defect() }) {}
+export class SchoolDbError extends Schema.TaggedError<SchoolDbError>()("SchoolDbError", {
+  message: Schema.String,
+  cause: Schema.Defect()
+}) {}
 
 /** Run a synchronous database call and keep its failure as a typed error */
-const trySchoolDb = <A>(label: string, call: () => A) => Effect.try({
-  try: call,
-  catch: (cause) => new SchoolDbError({ message: `School database failed to ${label}`, cause }),
-});
+const trySchoolDb = <A>(label: string, call: () => A) =>
+  Effect.try({
+    try: call,
+    catch: (cause) =>
+      new SchoolDbError({
+        message: `School database failed to ${label}`,
+        cause
+      })
+  });
 
 // Every table of the school (the database only holds school data, never Glitch data):
 const SCHEMA = `
@@ -128,7 +136,18 @@ const SCHEMA = `
 `;
 
 // Tables emptied by the /reset command (the /config settings and the school flags are kept):
-export const RESETTABLE_TABLES = ["topics", "lesson_sessions", "knowledge", "pending_questions", "evaluations", "grades", "human_reputation", "dm_contacts", "agent_exchange_counters", "ai_usage_school"] as const;
+export const RESETTABLE_TABLES = [
+  "topics",
+  "lesson_sessions",
+  "knowledge",
+  "pending_questions",
+  "evaluations",
+  "grades",
+  "human_reputation",
+  "dm_contacts",
+  "agent_exchange_counters",
+  "ai_usage_school"
+] as const;
 
 // NPC ids that were persisted under their former French names:
 const NPC_ID_TABLES = ["knowledge", "pending_questions", "evaluations", "grades", "human_reputation", "dm_contacts", "ai_usage_school"] as const;
@@ -142,7 +161,7 @@ const NPC_ID_RENAMES = [
   ["secretaire", "secretary"],
   ["surveillant", "prefect"],
   ["psychologue", "psychologist"],
-  ["technicien", "technician"],
+  ["technicien", "technician"]
 ] as const;
 
 /** Rename the NPC ids stored by earlier versions, keeping notebooks, grades and reputation */
@@ -153,38 +172,67 @@ const migrateNpcIds = (database: DatabaseSync) => {
 };
 
 /** Open the school database (a SQLite file shared by every school process) and create its tables */
-export const makeSchoolDb = (path: string) => Effect.acquireRelease(
-  trySchoolDb("open", () => {
-    if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
-    const database = new DatabaseSync(path);
-    database.exec(SCHEMA);
-    migrateNpcIds(database);
+export const makeSchoolDb = (path: string) =>
+  Effect.acquireRelease(
+    trySchoolDb("open", () => {
+      if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
+      const database = new DatabaseSync(path);
+      database.exec(SCHEMA);
+      migrateNpcIds(database);
 
-    return database;
-  }),
-  (database) => Effect.sync(() => database.close()),
-).pipe(Effect.map((database) => SchoolDb.of({
-  run: (sql, ...params) => trySchoolDb("run a statement", () => {
-    const result = database.prepare(sql).run(...params);
-    return { changes: Number(result.changes) };
-  }),
-  all: <Row>(sql: string, ...params: SQLInputValue[]) => trySchoolDb("read rows", () => database.prepare(sql).all(...params).map((row) => ({ ...row }) as unknown as Row)),
-  get: <Row>(sql: string, ...params: SQLInputValue[]) => trySchoolDb("read a row", () => {
-    const row = database.prepare(sql).get(...params);
-    return row === undefined ? undefined : { ...row } as unknown as Row;
-  }),
-})));
+      return database;
+    }),
+    (database) => Effect.sync(() => database.close())
+  ).pipe(
+    Effect.map((database) =>
+      SchoolDb.of({
+        run: (sql, ...params) =>
+          trySchoolDb("run a statement", () => {
+            const result = database.prepare(sql).run(...params);
+            return {
+              changes: Number(result.changes)
+            };
+          }),
+        all: <Row>(sql: string, ...params: SQLInputValue[]) =>
+          trySchoolDb("read rows", () =>
+            database
+              .prepare(sql)
+              .all(...params)
+              .map((row) => ({ ...row }) as unknown as Row)
+          ),
+        get: <Row>(sql: string, ...params: SQLInputValue[]) =>
+          trySchoolDb("read a row", () => {
+            const row = database.prepare(sql).get(...params);
+            return row === undefined ? undefined : ({ ...row } as unknown as Row);
+          })
+      })
+    )
+  );
 
 /** The school database: topics, lessons, notebooks, grades, reputation, charter counters and AI usage */
-export class SchoolDb extends Context.Service<SchoolDb, {
-  /** Run a statement and return the number of changed rows */
-  readonly run: (sql: string, ...params: SQLInputValue[]) => Effect.Effect<{ changes: number }, SchoolDbError>;
-  /** Read every row of a query */
-  readonly all: <Row>(sql: string, ...params: SQLInputValue[]) => Effect.Effect<Row[], SchoolDbError>;
-  /** Read the first row of a query */
-  readonly get: <Row>(sql: string, ...params: SQLInputValue[]) => Effect.Effect<Row | undefined, SchoolDbError>;
-}>()("discord-agent/school/SchoolDb") {
-  public static readonly layer = Layer.effect(SchoolDb, Effect.gen(function* () {
-    return yield* makeSchoolDb(yield* schoolEnv.SCHOOL_DB_PATH);
-  }));
+export class SchoolDb extends Context.Service<
+  SchoolDb,
+  {
+    /** Run a statement and return the number of changed rows */
+    readonly run: (
+      sql: string,
+      ...params: SQLInputValue[]
+    ) => Effect.Effect<
+      {
+        changes: number;
+      },
+      SchoolDbError
+    >;
+    /** Read every row of a query */
+    readonly all: <Row>(sql: string, ...params: SQLInputValue[]) => Effect.Effect<Row[], SchoolDbError>;
+    /** Read the first row of a query */
+    readonly get: <Row>(sql: string, ...params: SQLInputValue[]) => Effect.Effect<Row | undefined, SchoolDbError>;
+  }
+>()("discord-agent/school/SchoolDb") {
+  public static readonly layer = Layer.effect(
+    SchoolDb,
+    Effect.gen(function* () {
+      return yield* makeSchoolDb(yield* schoolEnv.SCHOOL_DB_PATH);
+    })
+  );
 }

@@ -4,7 +4,7 @@ import { Config } from "effect";
 /** Set by the supervisor for each NPC process: which NPC this process runs and its own Discord token (never another one) */
 export const npcEnv = {
   SCHOOL_NPC_ID: Config.String("SCHOOL_NPC_ID"),
-  SCHOOL_NPC_TOKEN: Config.Redacted("SCHOOL_NPC_TOKEN"),
+  SCHOOL_NPC_TOKEN: Config.Redacted("SCHOOL_NPC_TOKEN")
 };
 
 /** The Discord server of the school (the same as Glitch's), its AGENTS category and the class channel, where the course threads are created */
@@ -50,8 +50,12 @@ export const schoolEnv = {
   SCHOOL_AUDIO_DIR: Config.String("SCHOOL_AUDIO_DIR").pipe(Config.withDefault("data/audio")),
 
   // Optional: the Glitch bot ID, to recognise a lie that a human repeats from Glitch:
-  SCHOOL_GLITCH_BOT_ID: Config.String("SCHOOL_GLITCH_BOT_ID").pipe(Config.option),
+  SCHOOL_GLITCH_BOT_ID: Config.String("SCHOOL_GLITCH_BOT_ID").pipe(Config.option)
 };
 
 /** Split a comma separated variable into trimmed, non-empty values */
-export const splitList = (value: string) => value.split(",").map((item) => item.trim()).filter((item) => item !== "");
+export const splitList = (value: string) =>
+  value
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item) => item !== "");

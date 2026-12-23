@@ -9,7 +9,9 @@ export const createNeuronBudget = (dailyCap: number, now = 0, alreadySpent = 0) 
   // Start a fresh count when the UTC day changes:
   const rollOver = (now: number) => {
     const today = Math.floor(now / DAY_MS);
+
     if (today === currentDay) return;
+
     currentDay = today;
     spent = 0;
   };
@@ -18,7 +20,9 @@ export const createNeuronBudget = (dailyCap: number, now = 0, alreadySpent = 0) 
     /** Reserve neurons before a call, or refuse when they would push the day over the cap */
     reserve: (now: number, neurons: number): boolean => {
       rollOver(now);
+
       if (spent + neurons > dailyCap) return false;
+
       spent += neurons;
       return true;
     },
@@ -31,6 +35,6 @@ export const createNeuronBudget = (dailyCap: number, now = 0, alreadySpent = 0) 
     hasRoom: (now: number): boolean => {
       rollOver(now);
       return spent < dailyCap;
-    },
+    }
   };
 };

@@ -39,48 +39,86 @@ const main = Effect.gen(function* () {
   yield* messagesTrigger;
   yield* spontaneousTrigger;
   yield* ordersTrigger;
+
   if (npc.kind === "teacher") {
     yield* commandsTrigger;
-    yield* makeStatsCommand({ providers: ["cloudflare", "gateway"], fileNamePrefix: "school", palette: schoolStatsPalette });
+    yield* makeStatsCommand({
+      providers: ["cloudflare", "gateway"],
+      fileNamePrefix: "school",
+      palette: schoolStatsPalette
+    });
   }
 
   // Show a custom status in the member list, and change it every half hour:
   const changeStatus = Effect.gen(function* () {
     const client = yield* DiscordClient;
+
     if (!client.isReady() || npc.statuses === undefined || npc.statuses.length === 0) return;
+
     const state = npc.statuses[yield* Random.nextIntBetween(0, npc.statuses.length - 1)];
-    client.user.setPresence({ status: "online", activities: [{ name: "Custom Status", type: ActivityType.Custom, state }] });
+    client.user.setPresence({
+      status: "online",
+      activities: [
+        {
+          name: "Custom Status",
+          type: ActivityType.Custom,
+          state
+        }
+      ]
+    });
   });
-  yield* trigger.cron({ cronName: "school-status", cronPattern: "*/30 * * * *", triggerAtStartup: false, handler: changeStatus });
+  yield* trigger.cron({
+    cronName: "school-status",
+    cronPattern: "*/30 * * * *",
+    triggerAtStartup: false,
+    handler: changeStatus
+  });
 
   // Tell the supervisor when connected, and let the teacher check the course channel (nothing is written):
   yield* trigger.discordEvent({
     eventName: "clientReady",
-    handler: () => Effect.gen(function* () {
-      yield* Effect.logInfo(`${npc.displayName} is ready`);
-      yield* Effect.sync(() => process.send?.({ type: "ready", npcId: npc.id }));
-      yield* changeStatus;
-      if (npc.kind !== "teacher") return;
-      yield* verifyCourseChannel().pipe(
-        Effect.tap(() => Effect.logInfo("Course channel verified: threads are allowed")),
-        Effect.catch((error) => Effect.logWarning(`No course will be given: ${error.message || String("reason" in error ? error.reason : error)}`)),
-      );
-    }),
+    handler: () =>
+      Effect.gen(function* () {
+        yield* Effect.logInfo(`${npc.displayName} is ready`);
+        yield* Effect.sync(() =>
+          process.send?.({
+            type: "ready",
+            npcId: npc.id
+          })
+        );
+        yield* changeStatus;
+
+        if (npc.kind !== "teacher") return;
+
+        yield* verifyCourseChannel().pipe(
+          Effect.tap(() => Effect.logInfo("Course channel verified: threads are allowed")),
+          Effect.catch((error) => Effect.logWarning(`No course will be given: ${error.message || String("reason" in error ? error.reason : error)}`))
+        );
+      })
   });
 
   // Wait for the supervisor's signal before logging in (the code is loaded by now, so the login is quick):
-  yield* Effect.promise(() => new Promise<void>((resolve) => {
-    process.on("message", (raw) => {
-      if (typeof raw === "object" && raw !== null && "type" in raw && raw.type === "go") resolve();
-    });
-  }));
+  yield* Effect.promise(
+    () =>
+      new Promise<void>((resolve) => {
+        process.on("message", (raw) => {
+          if (typeof raw === "object" && raw !== null && "type" in raw && raw.type === "go") resolve();
+        });
+      })
+  );
 
   // Connect to Discord:
   const token = yield* npcEnv.SCHOOL_NPC_TOKEN;
   const client = yield* DiscordClient;
   yield* tryDiscord(() => client.login(Redacted.value(token))).pipe(
     // A missing privileged intent never fixes itself, so say what to do and tell the supervisor not to restart this bot:
-    Effect.tapError((error) => String(error.cause).includes("disallowed intents") ? Effect.logError(`${npc.displayName} cannot start: enable "Message Content Intent" for this bot in the Discord Developer Portal (Bot tab, Privileged Gateway Intents), then redeploy.`).pipe(Effect.andThen(Effect.sync(() => process.exit(NO_RESTART_EXIT_CODE)))) : Effect.void),
+    Effect.tapError((error) =>
+      String(error.cause).includes("disallowed intents")
+        ? Effect.logError(
+            `${npc.displayName} cannot start: enable "Message Content Intent" for this bot in the Discord Developer Portal (Bot tab, Privileged Gateway Intents), then redeploy.`
+          ).pipe(Effect.andThen(Effect.sync(() => process.exit(NO_RESTART_EXIT_CODE))))
+        : Effect.void
+    )
   );
 
   // Run until SIGTERM or SIGINT, then stop listening before the layers drain and close:
@@ -88,7 +126,12 @@ const main = Effect.gen(function* () {
 });
 
 // Build the clients first so they are released last, after the running tasks finish:
-const discordLayer = DiscordClient.layerWith([GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates]);
+const discordLayer = DiscordClient.layerWith([
+  GatewayIntentBits.Guilds,
+  GatewayIntentBits.GuildMessages,
+  GatewayIntentBits.MessageContent,
+  GatewayIntentBits.GuildVoiceStates
+]);
 const clientsLayer = Layer.mergeAll(
   discordLayer,
   SchoolDb.layer,
@@ -96,7 +139,7 @@ const clientsLayer = Layer.mergeAll(
   ChannelActivity.layer,
   CurrentNpc.layer,
   VoiceTts.layer,
-  VoicePlayer.layer.pipe(Layer.provide(discordLayer)),
+  VoicePlayer.layer.pipe(Layer.provide(discordLayer))
 );
 const servicesLayer = Layer.mergeAll(DiscordTyping.layer, AgentCharter.layer, SchoolAi.layer).pipe(Layer.provideMerge(clientsLayer));
 const appLayer = Triggers.layer.pipe(Layer.provideMerge(servicesLayer));
@@ -104,7 +147,7 @@ const appLayer = Triggers.layer.pipe(Layer.provideMerge(servicesLayer));
 // Validate the whole configuration before building the services, and log fatal failures with the application logger:
 Config.all({ ...schoolEnv, ...npcEnv }).pipe(
   Effect.andThen(main.pipe(Effect.scoped, Effect.provide(appLayer))),
-  Effect.tapCause((cause) => Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError("School bot stopped after a failure:", cause)),
+  Effect.tapCause((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError("School bot stopped after a failure:", cause))),
   Effect.provide(loggerLayer),
-  NodeRuntime.runMain({ disableErrorReporting: true }),
+  NodeRuntime.runMain({ disableErrorReporting: true })
 );

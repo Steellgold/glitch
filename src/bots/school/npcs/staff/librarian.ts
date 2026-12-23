@@ -15,12 +15,22 @@ export const librarian = defineNpc({
   distortsAnswers: false,
   spontaneousRate: 0.2,
   cooldownMinutes: 90,
-  voice: { model: "fr_FR-mls-medium", rate: 1, speaker: 4, key: "librarian" },
-  lines: { interrupt: [], plead: [], thanks: [], giveUp: [] },
+  voice: {
+    model: "fr_FR-mls-medium",
+    rate: 1,
+    speaker: 4,
+    key: "librarian"
+  },
+  lines: {
+    interrupt: [],
+    plead: [],
+    thanks: [],
+    giveUp: []
+  },
   interludes: [
     "You come to ask a student to return a book borrowed three weeks ago that never came back to the library.",
     "You come to report that someone doodled in a library book and that you recognize the handwriting.",
-    "You come to announce that a new novel has arrived and can be reserved, while asking for silence.",
+    "You come to announce that a new novel has arrived and can be reserved, while asking for silence."
   ],
-  tools: [searchWeb],
+  tools: [searchWeb]
 });

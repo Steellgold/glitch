@@ -16,4 +16,5 @@ export const pleadLine = (lines: NpcLines, attempt: number) => lines.plead[Math.
  * A message stops the calls only when it is explicitly addressed to the student:
  * a reply to its question message, or a mention of the student while its question is open in that channel
  */
-export const isExplicitAnswer = (message: { readonly repliesToQuestionMessage: boolean; readonly mentionsBot: boolean; readonly inQuestionChannel: boolean }) => message.repliesToQuestionMessage || (message.mentionsBot && message.inQuestionChannel);
+export const isExplicitAnswer = (message: { readonly repliesToQuestionMessage: boolean; readonly mentionsBot: boolean; readonly inQuestionChannel: boolean }) =>
+  message.repliesToQuestionMessage || (message.mentionsBot && message.inQuestionChannel);

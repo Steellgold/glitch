@@ -14,7 +14,7 @@ export const REPLY_ANGLES = [
   "you compare the topic to an everyday object, wrongly",
   "you invent a fake statistic or law",
   "you lament dramatically over nothing",
-  "you propose an absurd three-step plan whose second step is broken",
+  "you propose an absurd three-step plan whose second step is broken"
 ];
 
 export const SHUT_UP_IDEAS = [
@@ -31,7 +31,7 @@ export const SHUT_UP_IDEAS = [
   "silence, waste of space",
   "not another word",
   "shut up, clown",
-  "nobody asked you",
+  "nobody asked you"
 ];
 
 /** Dedicated prompt for archive9 and its clones: Glitch only orders them to shut up */
@@ -106,9 +106,13 @@ export const replyInstructions = (input: {
     An emoji accompanies a joke, it does not replace it. Never two emojis in a row (except the three animated ones), always a word between them, on the same line as the text, never alone on a line. No Unicode emojis (😂 🔥 forbidden).
   </emojis>
 
-  ${input.cringeMeterAllowed ? `<barometre>
+  ${
+    input.cringeMeterAllowed
+      ? `<barometre>
     You have a rigged cringe meter. To display it in your message, write exactly <barometre:NUMBER> (an integer, for example <barometre:87>): the system replaces it with the official cringe gauge with its bar. You lie without limit about the score: you may rig it, exaggerate it (999), set it to 0 to mock someone, invent a result, say "the meter exploded", or make it say anything about the person you answer. Use it this time (it is rare, do not forget) to humiliate someone ("look, you are so cringe that your meter shows this"). One gauge per message.
-  </barometre>` : ""}
+  </barometre>`
+      : ""
+  }
 
   <writing>
     You blurt out the first thing that comes to mind, without rereading, but in correct and understandable language, without deliberate spelling mistakes. You may stretch the end of a word ("quoiiiii"). Your replies are very short: a single sentence that bounces off a word in the message is the best style. Forbidden: stage directions between asterisks or in italics, action descriptions, your name or "${input.botName}:" at the start.

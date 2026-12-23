@@ -11,36 +11,54 @@ const startTriggers = Effect.gen(function* () {
 });
 
 describe("Triggers", () => {
-  it.effect("lets running tasks finish before shutdown completes", () => Effect.gen(function* () {
-    const { scope, fibers } = yield* startTriggers;
-    let finished = false;
-    yield* FiberSet.run(fibers, Effect.sleep("5 seconds").pipe(Effect.andThen(Effect.sync(() => {
-      finished = true;
-    }))));
+  it.effect("lets running tasks finish before shutdown completes", () =>
+    Effect.gen(function* () {
+      const { scope, fibers } = yield* startTriggers;
+      let finished = false;
+      yield* FiberSet.run(
+        fibers,
+        Effect.sleep("5 seconds").pipe(
+          Effect.andThen(
+            Effect.sync(() => {
+              finished = true;
+            })
+          )
+        )
+      );
 
-    const shutdown = yield* Effect.forkChild(Scope.close(scope, Exit.void));
-    yield* TestClock.adjust("5 seconds");
-    yield* Fiber.join(shutdown);
-    assert.isTrue(finished);
-  }));
+      const shutdown = yield* Effect.forkChild(Scope.close(scope, Exit.void));
+      yield* TestClock.adjust("5 seconds");
+      yield* Fiber.join(shutdown);
+      assert.isTrue(finished);
+    })
+  );
 
-  it.effect("interrupts tasks still running after the grace period", () => Effect.gen(function* () {
-    const { scope, fibers } = yield* startTriggers;
-    let finished = false;
-    let interrupted = false;
-    yield* FiberSet.run(fibers, Effect.sleep("1 minute").pipe(
-      Effect.andThen(Effect.sync(() => {
-        finished = true;
-      })),
-      Effect.onInterrupt(() => Effect.sync(() => {
-        interrupted = true;
-      })),
-    ));
+  it.effect("interrupts tasks still running after the grace period", () =>
+    Effect.gen(function* () {
+      const { scope, fibers } = yield* startTriggers;
+      let finished = false;
+      let interrupted = false;
+      yield* FiberSet.run(
+        fibers,
+        Effect.sleep("1 minute").pipe(
+          Effect.andThen(
+            Effect.sync(() => {
+              finished = true;
+            })
+          ),
+          Effect.onInterrupt(() =>
+            Effect.sync(() => {
+              interrupted = true;
+            })
+          )
+        )
+      );
 
-    const shutdown = yield* Effect.forkChild(Scope.close(scope, Exit.void));
-    yield* TestClock.adjust("10 seconds");
-    yield* Fiber.join(shutdown);
-    assert.isFalse(finished);
-    assert.isTrue(interrupted);
-  }));
+      const shutdown = yield* Effect.forkChild(Scope.close(scope, Exit.void));
+      yield* TestClock.adjust("10 seconds");
+      yield* Fiber.join(shutdown);
+      assert.isFalse(finished);
+      assert.isTrue(interrupted);
+    })
+  );
 });

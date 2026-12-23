@@ -1,5 +1,9 @@
 /** A course subject: unique slug, French label (also the Wikipedia search term) and category */
-export type Topic = { readonly slug: string; readonly label: string; readonly category: string };
+export type Topic = {
+  readonly slug: string;
+  readonly label: string;
+  readonly category: string;
+};
 
 const topic = (category: string, entries: readonly (readonly [string, string])[]): Topic[] => entries.map(([slug, label]) => ({ slug, label, category }));
 
@@ -19,7 +23,7 @@ export const TOPICS: readonly Topic[] = [
     ["louis-xiv", "Louis XIV"],
     ["jeanne-d-arc", "Jeanne d'Arc"],
     ["grece-antique", "Grèce antique"],
-    ["decolonisation", "Décolonisation"],
+    ["decolonisation", "Décolonisation"]
   ]),
   ...topic("geographie", [
     ["amazonie", "Forêt amazonienne"],
@@ -32,7 +36,7 @@ export const TOPICS: readonly Topic[] = [
     ["grande-barriere-de-corail", "Grande Barrière de corail"],
     ["alpes", "Alpes"],
     ["nil", "Nil"],
-    ["islande", "Islande"],
+    ["islande", "Islande"]
   ]),
   ...topic("sciences", [
     ["trous-noirs", "Trou noir"],
@@ -51,7 +55,7 @@ export const TOPICS: readonly Topic[] = [
     ["electricite", "Électricité"],
     ["vaccins", "Vaccination"],
     ["oceans", "Océan"],
-    ["gravite", "Gravité"],
+    ["gravite", "Gravité"]
   ]),
   ...topic("technologie", [
     ["ia-generatives", "Intelligence artificielle générative"],
@@ -65,7 +69,7 @@ export const TOPICS: readonly Topic[] = [
     ["imprimerie", "Imprimerie"],
     ["robotique", "Robotique"],
     ["jeux-video", "Histoire du jeu vidéo"],
-    ["reseaux-sociaux", "Réseau social"],
+    ["reseaux-sociaux", "Réseau social"]
   ]),
   ...topic("francais", [
     ["participe-passe", "Accord du participe passé"],
@@ -78,7 +82,7 @@ export const TOPICS: readonly Topic[] = [
     ["roman", "Roman"],
     ["theatre", "Théâtre"],
     ["etymologie", "Étymologie"],
-    ["academie-francaise", "Académie française"],
+    ["academie-francaise", "Académie française"]
   ]),
   ...topic("maths", [
     ["nombres-premiers", "Nombre premier"],
@@ -88,7 +92,7 @@ export const TOPICS: readonly Topic[] = [
     ["nombre-pi", "Pi"],
     ["zero", "Zéro"],
     ["suite-de-fibonacci", "Suite de Fibonacci"],
-    ["statistiques", "Statistique"],
+    ["statistiques", "Statistique"]
   ]),
   ...topic("economie", [
     ["inflation", "Inflation"],
@@ -96,7 +100,7 @@ export const TOPICS: readonly Topic[] = [
     ["commerce-mondial", "Commerce international"],
     ["bourse", "Bourse"],
     ["entreprise", "Entreprise"],
-    ["impots", "Impôt"],
+    ["impots", "Impôt"]
   ]),
   ...topic("philosophie", [
     ["socrate", "Socrate"],
@@ -104,7 +108,7 @@ export const TOPICS: readonly Topic[] = [
     ["liberte", "Liberté"],
     ["justice", "Justice"],
     ["bonheur", "Bonheur"],
-    ["mythe-de-la-caverne", "Allégorie de la caverne"],
+    ["mythe-de-la-caverne", "Allégorie de la caverne"]
   ]),
   ...topic("arts", [
     ["impressionnisme", "Impressionnisme"],
@@ -113,7 +117,7 @@ export const TOPICS: readonly Topic[] = [
     ["cinema", "Histoire du cinéma"],
     ["architecture-gothique", "Architecture gothique"],
     ["photographie", "Photographie"],
-    ["jazz", "Jazz"],
+    ["jazz", "Jazz"]
   ]),
   ...topic("education-civique", [
     ["democratie", "Démocratie"],
@@ -121,7 +125,7 @@ export const TOPICS: readonly Topic[] = [
     ["droits-de-l-homme", "Déclaration des droits de l'homme et du citoyen"],
     ["laicite", "Laïcité"],
     ["harcelement", "Harcèlement scolaire"],
-    ["union-europeenne", "Union européenne"],
+    ["union-europeenne", "Union européenne"]
   ]),
   ...topic("culture-generale", [
     ["nutrition", "Nutrition"],
@@ -135,6 +139,6 @@ export const TOPICS: readonly Topic[] = [
     ["horloges", "Horlogerie"],
     ["calendrier", "Calendrier"],
     ["langues-du-monde", "Langue"],
-    ["bibliotheques", "Bibliothèque"],
-  ]),
+    ["bibliotheques", "Bibliothèque"]
+  ])
 ];

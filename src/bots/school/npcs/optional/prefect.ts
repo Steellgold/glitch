@@ -7,5 +7,5 @@ export const prefect = defineOptionalStaff({
   tokenEnv: "SCHOOL_STAFF_PREFECT_BOT_TOKEN",
   persona: "You are the Hall Monitor (the prefect): study hall, detentions and absences, relaxed but attentive.",
   subjects: ["permanence", "retenues", "absences"],
-  voice: "fr_FR-tom-medium",
+  voice: "fr_FR-tom-medium"
 });

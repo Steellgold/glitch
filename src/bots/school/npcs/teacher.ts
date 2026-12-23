@@ -9,19 +9,24 @@ export const teacher = defineNpc({
   displayName: "Le Professeur",
   tokenEnv: "SCHOOL_TEACHER_BOT_TOKEN",
   discordId: "1585250698482946130",
-  persona: "You are the Teacher: a serious, learned and caring educator, a little strict but kind, with round glasses and a mortarboard. You are the only truly serious bot in the school. You explain clearly, you correct without humiliating, and you never state anything false.",
+  persona:
+    "You are the Teacher: a serious, learned and caring educator, a little strict but kind, with round glasses and a mortarboard. You are the only truly serious bot in the school. You explain clearly, you correct without humiliating, and you never state anything false.",
   subjects: ["histoire", "sciences", "français", "maths", "culture générale"],
   credulity: 0,
   confidence: 0.95,
   distortsAnswers: false,
   spontaneousRate: 0.05,
   cooldownMinutes: 60,
-  voice: { model: "fr_FR-gilles-low", rate: 0.95, key: "teacher" },
+  voice: {
+    model: "fr_FR-gilles-low",
+    rate: 0.95,
+    key: "teacher"
+  },
   lines: {
     interrupt: [],
     plead: [],
     thanks: ["Merci, c'est exactement cela."],
-    giveUp: ["Nous reprendrons plus tard."],
+    giveUp: ["Nous reprendrons plus tard."]
   },
-  tools: [recentLessons, searchWeb],
+  tools: [recentLessons, searchWeb]
 });

@@ -6,55 +6,163 @@ import { pickVoiceRoom } from "#school/features/voice/voice-rooms";
 import { audioCacheKey, wavDurationMs } from "#school/features/voice/voice-tts";
 import { Effect } from "effect";
 
-const room = (overrides: Partial<VoiceRoom>): VoiceRoom => ({ id: "room", categoryId: "agents", isAfk: false, userLimit: 0, members: 0, canView: true, canConnect: true, canSpeak: true, ...overrides });
-const options = { authorizedCategories: ["agents"], botsNeeded: 8 };
+const room = (overrides: Partial<VoiceRoom>): VoiceRoom => ({
+  id: "room",
+  categoryId: "agents",
+  isAfk: false,
+  userLimit: 0,
+  members: 0,
+  canView: true,
+  canConnect: true,
+  canSpeak: true,
+  ...overrides
+});
+
+const options = {
+  authorizedCategories: ["agents"],
+  botsNeeded: 8
+};
 
 describe("voice room draw", () => {
-  it.effect("skips the AFK room, other categories, rooms the bot cannot use and rooms too small", () => Effect.gen(function* () {
-    const rooms = [
-      room({ id: "afk", isAfk: true }),
-      room({ id: "other", categoryId: "elsewhere" }),
-      room({ id: "locked", canConnect: false }),
-      room({ id: "mute", canSpeak: false }),
-      room({ id: "hidden", canView: false }),
-      room({ id: "small", userLimit: 8 }),
-      room({ id: "full", userLimit: 12, members: 3 }),
-      room({ id: "good", userLimit: 12 }),
-    ];
-    const picked = yield* pickVoiceRoom(rooms, options);
-    assert.strictEqual(picked?.id, "good");
-  }));
+  it.effect("skips the AFK room, other categories, rooms the bot cannot use and rooms too small", () =>
+    Effect.gen(function* () {
+      const rooms = [
+        room({
+          id: "afk",
+          isAfk: true
+        }),
+        room({
+          id: "other",
+          categoryId: "elsewhere"
+        }),
+        room({
+          id: "locked",
+          canConnect: false
+        }),
+        room({
+          id: "mute",
+          canSpeak: false
+        }),
+        room({
+          id: "hidden",
+          canView: false
+        }),
+        room({
+          id: "small",
+          userLimit: 8
+        }),
+        room({
+          id: "full",
+          userLimit: 12,
+          members: 3
+        }),
+        room({
+          id: "good",
+          userLimit: 12
+        })
+      ];
+      const picked = yield* pickVoiceRoom(rooms, options);
+      assert.strictEqual(picked?.id, "good");
+    })
+  );
 
-  it.effect("returns nothing when no room fits, never a new channel", () => Effect.gen(function* () {
-    assert.isUndefined(yield* pickVoiceRoom([room({ categoryId: null }), room({ isAfk: true })], options));
-    assert.isUndefined(yield* pickVoiceRoom([], options));
-  }));
+  it.effect("returns nothing when no room fits, never a new channel", () =>
+    Effect.gen(function* () {
+      assert.isUndefined(
+        yield* pickVoiceRoom(
+          [
+            room({ categoryId: null }),
+            room({ isAfk: true })
+          ],
+          options
+        )
+      );
+      assert.isUndefined(yield* pickVoiceRoom([], options));
+    })
+  );
 });
 
 describe("student questions", () => {
   it("only an explicit reply or mention stops the calls", () => {
-    assert.isTrue(isExplicitAnswer({ repliesToQuestionMessage: true, mentionsBot: false, inQuestionChannel: false }));
-    assert.isTrue(isExplicitAnswer({ repliesToQuestionMessage: false, mentionsBot: true, inQuestionChannel: true }));
-    assert.isFalse(isExplicitAnswer({ repliesToQuestionMessage: false, mentionsBot: true, inQuestionChannel: false }));
-    assert.isFalse(isExplicitAnswer({ repliesToQuestionMessage: false, mentionsBot: false, inQuestionChannel: true }));
+    assert.isTrue(
+      isExplicitAnswer({
+        repliesToQuestionMessage: true,
+        mentionsBot: false,
+        inQuestionChannel: false
+      })
+    );
+    assert.isTrue(
+      isExplicitAnswer({
+        repliesToQuestionMessage: false,
+        mentionsBot: true,
+        inQuestionChannel: true
+      })
+    );
+    assert.isFalse(
+      isExplicitAnswer({
+        repliesToQuestionMessage: false,
+        mentionsBot: true,
+        inQuestionChannel: false
+      })
+    );
+    assert.isFalse(
+      isExplicitAnswer({
+        repliesToQuestionMessage: false,
+        mentionsBot: false,
+        inQuestionChannel: true
+      })
+    );
   });
 
   it("waits 30 to 45 seconds first, then 45 to 90 seconds with a tone that rises", () => {
     assert.isTrue(firstWaitMs(0) >= 30_000 && firstWaitMs(0.999) <= 45_000);
     assert.isTrue(pleadDelayMs(0, 0) >= 45_000 && pleadDelayMs(0, 0.999) <= 90_000);
     assert.isAtLeast(pleadDelayMs(20, 0), 30_000);
-    assert.strictEqual(pleadLine({ interrupt: [], plead: ["a", "b"], thanks: [], giveUp: [] }, 5), "b");
+    assert.strictEqual(
+      pleadLine(
+        {
+          interrupt: [],
+          plead: ["a", "b"],
+          thanks: [],
+          giveUp: []
+        },
+        5
+      ),
+      "b"
+    );
   });
 });
 
 describe("audio cache", () => {
-  const profile = { model: "fr_FR-siwis-medium", rate: 1, key: "mia" };
+  const profile = {
+    model: "fr_FR-siwis-medium",
+    rate: 1,
+    key: "mia"
+  };
 
   it("gives a stable key per voice and text", () => {
     assert.strictEqual(audioCacheKey(profile, "bonjour"), audioCacheKey(profile, "bonjour"));
     assert.notStrictEqual(audioCacheKey(profile, "bonjour"), audioCacheKey(profile, "salut"));
-    assert.notStrictEqual(audioCacheKey(profile, "bonjour"), audioCacheKey({ ...profile, key: "leo" }, "bonjour"));
-    assert.notStrictEqual(audioCacheKey(profile, "bonjour"), audioCacheKey({ ...profile, rate: 1.1 }, "bonjour"));
+    assert.notStrictEqual(
+      audioCacheKey(profile, "bonjour"),
+      audioCacheKey(
+        {
+          ...profile,
+          key: "leo"
+        },
+        "bonjour"
+      )
+    );
+    assert.notStrictEqual(
+      audioCacheKey(profile, "bonjour"),
+      audioCacheKey(
+        {
+          ...profile,
+          rate: 1.1
+        },
+        "bonjour"
+      )
+    );
   });
 
   it("reads the duration of a WAV file from its header", () => {

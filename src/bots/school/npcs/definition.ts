@@ -7,7 +7,9 @@ import type { Effect, Schema } from "effect";
 export type ToolServices = SchoolDb | AgentCharter | SchoolAi;
 
 /** What a tool knows about the NPC that calls it */
-export type ToolContext = { readonly npcId: string };
+export type ToolContext = {
+  readonly npcId: string;
+};
 
 /** A capability the model can call: validated input, a text result handed back to the model */
 export type NpcTool = {

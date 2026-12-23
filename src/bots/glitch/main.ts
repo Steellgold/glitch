@@ -56,7 +56,7 @@ const clientsLayer = Layer.mergeAll(
   OpenRouterSdk.layer,
   OpenRouterQuota.layer,
   AiStats.layerAt(env.GLITCH_STATS_DB_PATH),
-  ExcludedChannels.layer,
+  ExcludedChannels.layer
 );
 const aiLayer = AiChat.layer.pipe(Layer.provide(AiModel.layer));
 const servicesLayer = Layer.mergeAll(DiscordTyping.layer, aiLayer).pipe(Layer.provideMerge(clientsLayer));
@@ -65,7 +65,7 @@ const appLayer = Triggers.layer.pipe(Layer.provideMerge(servicesLayer));
 // Validate the whole configuration before building the services, and log fatal failures with the application logger:
 Config.all(env).pipe(
   Effect.andThen(main.pipe(Effect.scoped, Effect.provide(appLayer))),
-  Effect.tapCause((cause) => Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError("Application stopped after a failure:", cause)),
+  Effect.tapCause((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError("Application stopped after a failure:", cause))),
   Effect.provide(loggerLayer),
-  NodeRuntime.runMain({ disableErrorReporting: true }),
+  NodeRuntime.runMain({ disableErrorReporting: true })
 );

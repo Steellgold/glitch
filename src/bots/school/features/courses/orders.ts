@@ -18,6 +18,7 @@ export class OrderRefusedError extends Schema.TaggedError<OrderRefusedError>()("
 /** Read the reason of a failure in one line, whatever its kind */
 const describeFailure = (error: unknown) => {
   if (typeof error === "object" && error !== null && "reason" in error && typeof error.reason === "string") return error.reason;
+
   return error instanceof Error ? error.message : String(error);
 };
 
@@ -33,18 +34,22 @@ export const verifyCourseChannel = Effect.fn("verifyCourseChannel")(function* ()
   const guild = yield* tryDiscord(() => client.guilds.fetch(guildId));
   const channel = yield* tryDiscord(() => guild.channels.fetch(parentId));
   const me = yield* tryDiscord(() => guild.members.fetchMe());
+
   if (channel === null || (channel.type !== ChannelType.GuildText && channel.type !== ChannelType.GuildAnnouncement)) {
     return yield* new CharterViolationError({ reason: "The course channel is missing or cannot hold threads" });
   }
+
   const violation = checkThreadCreation({
     parentChannelId: channel.id,
     allowedParentChannelId: parentId,
     parentCategoryId: channel.parentId,
     agentsCategoryId,
     permissions: channel.permissionsFor(me).bitfield,
-    parentAcceptsThreads: true,
+    parentAcceptsThreads: true
   });
+
   if (violation !== null) return yield* violation;
+
   return channel;
 });
 
@@ -56,8 +61,10 @@ const listVoiceRooms = Effect.fn("listVoiceRooms")(function* () {
   const me = yield* tryDiscord(() => guild.members.fetchMe());
   const channels = yield* tryDiscord(() => guild.channels.fetch());
   const rooms: VoiceRoom[] = [];
+
   for (const channel of channels.values()) {
     if (channel?.type !== ChannelType.GuildVoice) continue;
+
     const permissions = channel.permissionsFor(me);
     rooms.push({
       id: channel.id,
@@ -67,9 +74,10 @@ const listVoiceRooms = Effect.fn("listVoiceRooms")(function* () {
       members: channel.members.size,
       canView: permissions.has(PermissionFlagsBits.ViewChannel),
       canConnect: permissions.has(PermissionFlagsBits.Connect),
-      canSpeak: permissions.has(PermissionFlagsBits.Speak),
+      canSpeak: permissions.has(PermissionFlagsBits.Speak)
     });
   }
+
   return rooms;
 });
 
@@ -85,23 +93,50 @@ export const ordersTrigger = Effect.gen(function* () {
     // Write a message with its files, taking one turn in each scope (the charter refuses past the limit):
     if (order.type === "say") {
       const channel = yield* tryDiscord(() => client.channels.fetch(order.channelId));
+
       if (channel?.isSendable() !== true) return yield* new OrderRefusedError({ reason: "The channel cannot receive messages" });
+
       const info = yield* describeChannel(channel);
+
       if (info.excluded) return yield* new OrderRefusedError({ reason: "The channel is excluded" });
+
       const chunks = splitMessage(order.text, DISCORD_MESSAGE_LIMIT);
-      const send: Effect.Effect<void, unknown> = Effect.forEach(chunks.entries(), ([index, content]) => tryDiscord(() => channel.send({
-        content,
-        files: index === 0 ? order.files.map((attachment) => ({ attachment })) : [],
-        allowedMentions: { parse: [] },
-      })), { discard: true });
-      const guarded = order.scopeIds.reduce<Effect.Effect<void, unknown>>((inner, scopeId) => charter.guard({ scopeId, inAgentsCategory: info.inAgentsCategory, directReply: false, send: inner }), send);
+      const send: Effect.Effect<void, unknown> = Effect.forEach(
+        chunks.entries(),
+        ([index, content]) =>
+          tryDiscord(() =>
+            channel.send({
+              content,
+              files: index === 0 ? order.files.map((attachment) => ({ attachment })) : [],
+              allowedMentions: {
+                parse: []
+              }
+            })
+          ),
+        { discard: true }
+      );
+      const guarded = order.scopeIds.reduce<Effect.Effect<void, unknown>>(
+        (inner, scopeId) =>
+          charter.guard({
+            scopeId,
+            inAgentsCategory: info.inAgentsCategory,
+            directReply: false,
+            send: inner
+          }),
+        send
+      );
       yield* guarded;
       return undefined;
     }
 
     // Play a clip in the joined voice channel, taking one turn of its scope:
     if (order.type === "play") {
-      yield* charter.guard({ scopeId: order.scopeId, inAgentsCategory: true, directReply: false, send: player.play(order.file) });
+      yield* charter.guard({
+        scopeId: order.scopeId,
+        inAgentsCategory: true,
+        directReply: false,
+        send: player.play(order.file)
+      });
       return undefined;
     }
     if (order.type === "join") {
@@ -119,31 +154,52 @@ export const ordersTrigger = Effect.gen(function* () {
     // Open the course thread: the single Discord write of the school, checked by the charter first:
     if (order.type === "createThread") {
       const channel = yield* verifyCourseChannel();
-      const thread = yield* tryDiscord(() => channel.threads.create({ name: order.name, autoArchiveDuration: ThreadAutoArchiveDuration.OneHour }));
+      const thread = yield* tryDiscord(() =>
+        channel.threads.create({
+          name: order.name,
+          autoArchiveDuration: ThreadAutoArchiveDuration.OneHour
+        })
+      );
       return thread.id;
     }
 
     // Set (or clear) the status line of an existing voice channel, only in an authorized category:
     if (order.type === "setVoiceStatus") {
       const channel = yield* tryDiscord(() => client.channels.fetch(order.channelId));
+
       if (channel?.isVoiceBased() !== true || channel.isThread() || channel.parentId === null || !AUTHORIZED_VOICE_CATEGORIES.includes(channel.parentId)) {
         return yield* new OrderRefusedError({ reason: "The voice channel is not in an authorized category" });
       }
-      yield* tryDiscord(() => client.rest.put(Routes.channelVoiceStatus(order.channelId), { body: { status: order.status } }));
+
+      yield* tryDiscord(() =>
+        client.rest.put(Routes.channelVoiceStatus(order.channelId), {
+          body: { status: order.status }
+        })
+      );
       return undefined;
     }
 
     // Draw an existing voice channel where everyone fits, in an authorized category:
     if (order.type === "pickVoiceRoom") {
       const rooms = yield* listVoiceRooms();
-      const room = yield* pickVoiceRoom(rooms, { authorizedCategories: AUTHORIZED_VOICE_CATEGORIES, botsNeeded: order.botsNeeded });
+      const room = yield* pickVoiceRoom(rooms, {
+        authorizedCategories: AUTHORIZED_VOICE_CATEGORIES,
+        botsNeeded: order.botsNeeded
+      });
       return room?.id ?? "none";
     }
 
     // Read what humans wrote in a channel (the questions of the thread):
     const channel = yield* tryDiscord(() => client.channels.fetch(order.channelId));
+
     if (channel?.isTextBased() !== true) return yield* new OrderRefusedError({ reason: "The channel cannot be read" });
-    const messages = yield* tryDiscord(() => channel.messages.fetch({ limit: 50, ...order.afterMessageId === undefined ? {} : { after: order.afterMessageId } }));
+
+    const messages = yield* tryDiscord(() =>
+      channel.messages.fetch({
+        limit: 50,
+        ...(order.afterMessageId === undefined ? {} : { after: order.afterMessageId })
+      })
+    );
     const texts = [...messages.values()]
       .filter((message) => !message.author.bot && !message.system && message.content !== "")
       .sort((a, b) => a.createdTimestamp - b.createdTimestamp)
@@ -152,15 +208,31 @@ export const ordersTrigger = Effect.gen(function* () {
   });
 
   yield* trigger.processMessage({
-    handler: (raw) => Effect.gen(function* () {
-      // The login signal is handled at startup, not an order:
-      if (typeof raw === "object" && raw !== null && "type" in raw && raw.type === "go") return;
-      const order = yield* Schema.decodeUnknownEffect(Order)(raw);
-      const outcome = yield* execute(order).pipe(
-        Effect.map((data) => ({ ok: true, ...data === undefined ? {} : { data } })),
-        Effect.catch((error) => Effect.succeed({ ok: false, error: describeFailure(error) })),
-      );
-      yield* Effect.sync(() => process.send?.({ type: "reply", id: order.id, ...outcome }));
-    }),
+    handler: (raw) =>
+      Effect.gen(function* () {
+        // The login signal is handled at startup, not an order:
+        if (typeof raw === "object" && raw !== null && "type" in raw && raw.type === "go") return;
+
+        const order = yield* Schema.decodeUnknownEffect(Order)(raw);
+        const outcome = yield* execute(order).pipe(
+          Effect.map((data) => ({
+            ok: true,
+            ...(data === undefined ? {} : { data })
+          })),
+          Effect.catch((error) =>
+            Effect.succeed({
+              ok: false,
+              error: describeFailure(error)
+            })
+          )
+        );
+        yield* Effect.sync(() =>
+          process.send?.({
+            type: "reply",
+            id: order.id,
+            ...outcome
+          })
+        );
+      })
   });
 });

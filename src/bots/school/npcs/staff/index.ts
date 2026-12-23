@@ -5,4 +5,5 @@ import { librarian } from "#school/npcs/staff/librarian";
 import { nurse } from "#school/npcs/staff/nurse";
 
 export { caretaker, cook, cpe, librarian, nurse };
+
 export const staff = [cpe, nurse, librarian, cook, caretaker];

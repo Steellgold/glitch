@@ -16,12 +16,16 @@ export const mia = defineNpc({
   distortsAnswers: false,
   spontaneousRate: 0.25,
   cooldownMinutes: 25,
-  voice: { model: "fr_FR-siwis-medium", rate: 1.05, key: "mia" },
+  voice: {
+    model: "fr_FR-siwis-medium",
+    rate: 1.05,
+    key: "mia"
+  },
   lines: {
     interrupt: ["Pardon monsieur, mais il me semble qu'il manque quelque chose."],
     plead: ["Quelqu'un connaît la réponse, j'espère ?", "Je ne vais pas attendre toute la journée, répondez-moi.", "Bon, c'est quand vous voulez, hein !"],
     thanks: ["Bien, c'est noté. Ce n'était pas si compliqué."],
-    giveUp: ["Je constate que personne ne sait. Je pars."],
+    giveUp: ["Je constate que personne ne sait. Je pars."]
   },
-  tools: [recallNotebook],
+  tools: [recallNotebook]
 });

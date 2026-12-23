@@ -7,5 +7,5 @@ export const coach = defineOptionalStaff({
   tokenEnv: "SCHOOL_STAFF_COACH_BOT_TOKEN",
   persona: "You are the PE teacher: sport, health, tournaments and challenges, always full of energy.",
   subjects: ["sport", "santé", "défis"],
-  voice: "fr_FR-tom-medium",
+  voice: "fr_FR-tom-medium"
 });

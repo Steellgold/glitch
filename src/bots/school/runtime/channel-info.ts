@@ -7,13 +7,13 @@ export const describeChannel = Effect.fn("describeChannel")(function* (channel: 
   const agentsCategoryId = AGENTS_CATEGORY_ID;
   const excluded = splitList(yield* schoolEnv.SCHOOL_EXCLUDED_CHANNEL_IDS);
 
-  const categoryId = channel.isThread() ? channel.parent?.parentId ?? null : "parentId" in channel ? channel.parentId : null;
+  const categoryId = channel.isThread() ? (channel.parent?.parentId ?? null) : "parentId" in channel ? channel.parentId : null;
   const parentId = channel.isThread() ? channel.parentId : null;
   const scopeId = channel.isThread() ? `thread:${channel.id}` : channel.isVoiceBased() ? `voice:${channel.id}` : `channel:${channel.id}`;
   return {
     categoryId,
     scopeId,
     inAgentsCategory: categoryId === agentsCategoryId,
-    excluded: excluded.includes(channel.id) || (parentId !== null && excluded.includes(parentId)),
+    excluded: excluded.includes(channel.id) || (parentId !== null && excluded.includes(parentId))
   };
 });

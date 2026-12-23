@@ -16,7 +16,8 @@ export const acceptProbability = (credulity: number, trust: number) => Math.min(
 export const scoreFor = (verdict: Verdict) => (verdict === "correct" ? 20 : verdict === "partiel" ? 10 : 0);
 
 /** Average of scores (out of 20), rounded to one decimal, or null without any */
-export const averageScore = (scores: readonly number[]) => scores.length === 0 ? null : Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length * 10) / 10;
+export const averageScore = (scores: readonly number[]) =>
+  scores.length === 0 ? null : Math.round((scores.reduce((sum, score) => sum + score, 0) / scores.length) * 10) / 10;
 
 export type KnowledgeRow = {
   id: number;
@@ -48,7 +49,10 @@ export type PendingQuestionRow = {
 /** Trust of a student in a human on a subject */
 export const trustOf = Effect.fn("trustOf")(function* (npcId: string, userId: string, subject: string) {
   const db = yield* SchoolDb;
-  const row = yield* db.get<{ truths: number; lies: number }>("SELECT truths, lies FROM human_reputation WHERE npc_id = ? AND user_id = ? AND subject = ?", npcId, userId, subject);
+  const row = yield* db.get<{
+    truths: number;
+    lies: number;
+  }>("SELECT truths, lies FROM human_reputation WHERE npc_id = ? AND user_id = ? AND subject = ?", npcId, userId, subject);
   return trustFromCounts(row?.truths ?? 0, row?.lies ?? 0);
 });
 
@@ -64,12 +68,19 @@ export const recordReputation = Effect.fn("recordReputation")(function* (npcId: 
     subject,
     truthful ? 1 : 0,
     truthful ? 0 : 1,
-    now,
+    now
   );
 });
 
 /** Save a question a student must ask humans */
-export const openQuestion = Effect.fn("openQuestion")(function* (input: { npcId: string; subject: string; lessonSessionId: number | null; question: string; referenceAnswer: string; ttlMs: number }) {
+export const openQuestion = Effect.fn("openQuestion")(function* (input: {
+  npcId: string;
+  subject: string;
+  lessonSessionId: number | null;
+  question: string;
+  referenceAnswer: string;
+  ttlMs: number;
+}) {
   const db = yield* SchoolDb;
   const now = yield* Clock.currentTimeMillis;
   yield* db.run(
@@ -80,7 +91,7 @@ export const openQuestion = Effect.fn("openQuestion")(function* (input: { npcId:
     input.question,
     input.referenceAnswer,
     now,
-    now + input.ttlMs,
+    now + input.ttlMs
   );
 });
 
@@ -94,7 +105,11 @@ export const markQuestionAsked = Effect.fn("markQuestionAsked")(function* (id: n
 export const nextOpenQuestion = Effect.fn("nextOpenQuestion")(function* (npcId: string) {
   const db = yield* SchoolDb;
   const now = yield* Clock.currentTimeMillis;
-  return yield* db.get<PendingQuestionRow>("SELECT * FROM pending_questions WHERE npc_id = ? AND status = 'open' AND expires_at > ? ORDER BY id LIMIT 1", npcId, now);
+  return yield* db.get<PendingQuestionRow>(
+    "SELECT * FROM pending_questions WHERE npc_id = ? AND status = 'open' AND expires_at > ? ORDER BY id LIMIT 1",
+    npcId,
+    now
+  );
 });
 
 /** The open question of a student that a given message answers (a reply to the question message) */
@@ -109,7 +124,16 @@ export const closeQuestion = Effect.fn("closeQuestion")(function* (id: number, s
 });
 
 /** Write what a student now believes in its notebook */
-export const rememberBelief = Effect.fn("rememberBelief")(function* (input: { npcId: string; subject: string; lessonSessionId: number | null; question: string; belief: string; referenceAnswer: string; confidence: number; sourceUserId: string | null }) {
+export const rememberBelief = Effect.fn("rememberBelief")(function* (input: {
+  npcId: string;
+  subject: string;
+  lessonSessionId: number | null;
+  question: string;
+  belief: string;
+  referenceAnswer: string;
+  confidence: number;
+  sourceUserId: string | null;
+}) {
   const db = yield* SchoolDb;
   const now = yield* Clock.currentTimeMillis;
   yield* db.run(
@@ -122,7 +146,7 @@ export const rememberBelief = Effect.fn("rememberBelief")(function* (input: { np
     input.referenceAnswer,
     input.confidence,
     input.sourceUserId,
-    now,
+    now
   );
 });
 
@@ -142,7 +166,15 @@ export const ungradedBeliefs = Effect.fn("ungradedBeliefs")(function* (npcId: st
 export const saveEvaluation = Effect.fn("saveEvaluation")(function* (knowledge: KnowledgeRow, verdict: Verdict, comment: string) {
   const db = yield* SchoolDb;
   const now = yield* Clock.currentTimeMillis;
-  yield* db.run("INSERT INTO evaluations (knowledge_id, npc_id, verdict, score, comment, created_at) VALUES (?, ?, ?, ?, ?, ?)", knowledge.id, knowledge.npc_id, verdict, scoreFor(verdict), comment, now);
+  yield* db.run(
+    "INSERT INTO evaluations (knowledge_id, npc_id, verdict, score, comment, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+    knowledge.id,
+    knowledge.npc_id,
+    verdict,
+    scoreFor(verdict),
+    comment,
+    now
+  );
   if (knowledge.source_user_id !== null) yield* recordReputation(knowledge.npc_id, knowledge.source_user_id, knowledge.subject, verdict === "correct");
 });
 
@@ -156,17 +188,20 @@ export const saveGrade = Effect.fn("saveGrade")(function* (npcId: string, subjec
 /** Average grade of a student (null without any grade) */
 export const studentAverage = Effect.fn("studentAverage")(function* (npcId: string) {
   const db = yield* SchoolDb;
-  const rows = yield* db.all<{ score: number }>("SELECT score FROM grades WHERE npc_id = ?", npcId);
+  const rows = yield* db.all<{
+    score: number;
+  }>("SELECT score FROM grades WHERE npc_id = ?", npcId);
   return averageScore(rows.map((row) => row.score));
 });
 
 /** Humans ranked by how often they lied to students (the liars board) */
 export const liarsBoard = Effect.fn("liarsBoard")(function* (limit: number) {
   const db = yield* SchoolDb;
-  return yield* db.all<{ user_id: string; lies: number; truths: number }>(
-    "SELECT user_id, SUM(lies) AS lies, SUM(truths) AS truths FROM human_reputation GROUP BY user_id HAVING SUM(lies) > 0 ORDER BY lies DESC LIMIT ?",
-    limit,
-  );
+  return yield* db.all<{
+    user_id: string;
+    lies: number;
+    truths: number;
+  }>("SELECT user_id, SUM(lies) AS lies, SUM(truths) AS truths FROM human_reputation GROUP BY user_id HAVING SUM(lies) > 0 ORDER BY lies DESC LIMIT ?", limit);
 });
 
 /** Forget a human: reputation, direct message contacts and the link between them and what students learned */
@@ -180,7 +215,9 @@ export const forgetUserData = Effect.fn("forgetUserData")(function* (userId: str
 /** Read a boolean setting (false when never set) */
 export const readFlag = Effect.fn("readFlag")(function* (key: string) {
   const db = yield* SchoolDb;
-  const row = yield* db.get<{ value: string }>("SELECT value FROM settings WHERE key = ?", key);
+  const row = yield* db.get<{
+    value: string;
+  }>("SELECT value FROM settings WHERE key = ?", key);
   return row?.value === "1";
 });
 

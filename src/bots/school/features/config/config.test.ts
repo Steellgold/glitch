@@ -22,8 +22,18 @@ describe("parseField", () => {
   });
 
   it("checks that the school opens before it closes", () => {
-    assert.isUndefined(planningError({ courseStartHour: 9, courseEndHour: 23 }));
-    assert.isDefined(planningError({ courseStartHour: 23, courseEndHour: 9 }));
+    assert.isUndefined(
+      planningError({
+        courseStartHour: 9,
+        courseEndHour: 23
+      })
+    );
+    assert.isDefined(
+      planningError({
+        courseStartHour: 23,
+        courseEndHour: 9
+      })
+    );
   });
 
   it("puts at most five inputs in a modal and covers every setting once", () => {
@@ -42,29 +52,42 @@ describe("modal labels", () => {
 });
 
 describe("school config", () => {
-  it.effect("falls back to defaults, keeps saved values and ignores an invalid stored value", () => Effect.gen(function* () {
-    const db = yield* makeSchoolDb(":memory:");
-    yield* Effect.gen(function* () {
-      assert.strictEqual((yield* readConfig()).courseIntervalMinutes, 180);
-      yield* writeConfig({ courseIntervalMinutes: 120, timeZone: "Europe/London" });
-      const saved = yield* readConfig();
-      assert.strictEqual(saved.courseIntervalMinutes, 120);
-      assert.strictEqual(saved.timeZone, "Europe/London");
-      yield* db.run("INSERT INTO settings (key, value) VALUES ('config.agentTurnLimit', '99') ON CONFLICT (key) DO UPDATE SET value = excluded.value");
-      assert.strictEqual((yield* readConfig()).agentTurnLimit, 10);
-    }).pipe(Effect.provideService(SchoolDb, db));
-  }).pipe(Effect.scoped));
+  it.effect("falls back to defaults, keeps saved values and ignores an invalid stored value", () =>
+    Effect.gen(function* () {
+      const db = yield* makeSchoolDb(":memory:");
+      yield* Effect.gen(function* () {
+        assert.strictEqual((yield* readConfig()).courseIntervalMinutes, 180);
+        yield* writeConfig({
+          courseIntervalMinutes: 120,
+          timeZone: "Europe/London"
+        });
+        const saved = yield* readConfig();
+        assert.strictEqual(saved.courseIntervalMinutes, 120);
+        assert.strictEqual(saved.timeZone, "Europe/London");
+        yield* db.run("INSERT INTO settings (key, value) VALUES ('config.agentTurnLimit', '99') ON CONFLICT (key) DO UPDATE SET value = excluded.value");
+        assert.strictEqual((yield* readConfig()).agentTurnLimit, 10);
+      }).pipe(Effect.provideService(SchoolDb, db));
+    }).pipe(Effect.scoped)
+  );
 
-  it.effect("applies a new turn limit at once, without restarting the charter", () => Effect.gen(function* () {
-    const db = yield* makeSchoolDb(":memory:");
-    yield* Effect.gen(function* () {
-      const charter = makeAgentCharter(db, readConfig().pipe(Effect.map((config) => config.agentTurnLimit), Effect.provideService(SchoolDb, db)));
-      yield* writeConfig({ agentTurnLimit: 2 });
-      assert.isTrue(yield* charter.reserveTurn("thread:1"));
-      assert.isTrue(yield* charter.reserveTurn("thread:1"));
-      assert.isFalse(yield* charter.reserveTurn("thread:1"));
-      yield* writeConfig({ agentTurnLimit: 3 });
-      assert.isTrue(yield* charter.reserveTurn("thread:1"));
-    }).pipe(Effect.provideService(SchoolDb, db));
-  }).pipe(Effect.scoped));
+  it.effect("applies a new turn limit at once, without restarting the charter", () =>
+    Effect.gen(function* () {
+      const db = yield* makeSchoolDb(":memory:");
+      yield* Effect.gen(function* () {
+        const charter = makeAgentCharter(
+          db,
+          readConfig().pipe(
+            Effect.map((config) => config.agentTurnLimit),
+            Effect.provideService(SchoolDb, db)
+          )
+        );
+        yield* writeConfig({ agentTurnLimit: 2 });
+        assert.isTrue(yield* charter.reserveTurn("thread:1"));
+        assert.isTrue(yield* charter.reserveTurn("thread:1"));
+        assert.isFalse(yield* charter.reserveTurn("thread:1"));
+        yield* writeConfig({ agentTurnLimit: 3 });
+        assert.isTrue(yield* charter.reserveTurn("thread:1"));
+      }).pipe(Effect.provideService(SchoolDb, db));
+    }).pipe(Effect.scoped)
+  );
 });

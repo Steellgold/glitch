@@ -31,6 +31,7 @@ export type MessageFacts = {
 export const decideReaction = (facts: MessageFacts): "direct" | "free" | "ignore" => {
   if (facts.authorIsBot || facts.isWebhook || facts.isSystem) return "ignore";
   if (facts.mentionsBot || facts.repliesToBot) return "direct";
+
   return facts.inAgentsCategory ? "free" : "ignore";
 };
 
@@ -41,7 +42,7 @@ const THREAD_PERMISSIONS = [
   PermissionFlagsBits.CreatePublicThreads,
   PermissionFlagsBits.SendMessagesInThreads,
   PermissionFlagsBits.AttachFiles,
-  PermissionFlagsBits.ReadMessageHistory,
+  PermissionFlagsBits.ReadMessageHistory
 ];
 
 /**
@@ -60,8 +61,11 @@ export const checkThreadCreation = (input: {
   if (input.parentChannelId !== input.allowedParentChannelId) return new CharterViolationError({ reason: "Threads may only be created in the course channel" });
   if (input.parentCategoryId !== input.agentsCategoryId) return new CharterViolationError({ reason: "The course channel is not in the AGENTS category" });
   if (!input.parentAcceptsThreads) return new CharterViolationError({ reason: "The course channel does not accept threads" });
+
   const missing = new PermissionsBitField(input.permissions).missing(THREAD_PERMISSIONS);
+
   if (missing.length > 0) return new CharterViolationError({ reason: `Missing permissions: ${missing.join(", ")}` });
+
   return null;
 };
 
@@ -75,28 +79,46 @@ export const makeAgentCharter = (db: SchoolDb["Service"], configuredLimit: Effec
     const now = yield* Clock.currentTimeMillis;
     const limit = yield* readLimit;
     yield* db.run("INSERT OR IGNORE INTO agent_exchange_counters (scope_id, count, updated_at) VALUES (?, 0, ?)", scopeId, now);
-    const { changes } = yield* db.run("UPDATE agent_exchange_counters SET count = count + 1, updated_at = ? WHERE scope_id = ? AND count < ?", now, scopeId, limit);
+    const { changes } = yield* db.run(
+      "UPDATE agent_exchange_counters SET count = count + 1, updated_at = ? WHERE scope_id = ? AND count < ?",
+      now,
+      scopeId,
+      limit
+    );
     return changes === 1;
   });
 
   // A human wrote in the scope: the agents may talk again:
   const onHumanMessage = Effect.fn("AgentCharter.onHumanMessage")(function* (scopeId: string) {
     const now = yield* Clock.currentTimeMillis;
-    yield* db.run("INSERT INTO agent_exchange_counters (scope_id, count, updated_at) VALUES (?, 0, ?) ON CONFLICT (scope_id) DO UPDATE SET count = 0, updated_at = excluded.updated_at", scopeId, now);
+    yield* db.run(
+      "INSERT INTO agent_exchange_counters (scope_id, count, updated_at) VALUES (?, 0, ?) ON CONFLICT (scope_id) DO UPDATE SET count = 0, updated_at = excluded.updated_at",
+      scopeId,
+      now
+    );
   });
 
   const turnsSinceHuman = Effect.fn("AgentCharter.turnsSinceHuman")(function* (scopeId: string) {
-    const row = yield* db.get<{ count: number }>("SELECT count FROM agent_exchange_counters WHERE scope_id = ?", scopeId);
+    const row = yield* db.get<{
+      count: number;
+    }>("SELECT count FROM agent_exchange_counters WHERE scope_id = ?", scopeId);
     return row?.count ?? 0;
   });
 
   /** Run a send only when the charter allows it: right place, and a turn left in the scope */
-  const guard = <A, E, R>(input: { scopeId: string; inAgentsCategory: boolean; directReply: boolean; send: Effect.Effect<A, E, R> }): Effect.Effect<A, E | SchoolDbError | CharterSilenceError, R> => Effect.gen(function* () {
-    // Outside the AGENTS category, only a direct answer to a human who mentioned or replied to the bot is allowed:
-    if (!input.inAgentsCategory && !input.directReply) return yield* new CharterSilenceError({ reason: "outside-agents-category" });
-    if (!(yield* reserveTurn(input.scopeId))) return yield* new CharterSilenceError({ reason: "turn-limit-reached" });
-    return yield* input.send;
-  });
+  const guard = <A, E, R>(input: {
+    scopeId: string;
+    inAgentsCategory: boolean;
+    directReply: boolean;
+    send: Effect.Effect<A, E, R>;
+  }): Effect.Effect<A, E | SchoolDbError | CharterSilenceError, R> =>
+    Effect.gen(function* () {
+      // Outside the AGENTS category, only a direct answer to a human who mentioned or replied to the bot is allowed:
+      if (!input.inAgentsCategory && !input.directReply) return yield* new CharterSilenceError({ reason: "outside-agents-category" });
+      if (!(yield* reserveTurn(input.scopeId))) return yield* new CharterSilenceError({ reason: "turn-limit-reached" });
+
+      return yield* input.send;
+    });
 
   // A direct message is only allowed to someone the bot already talked with:
   const recordContact = Effect.fn("AgentCharter.recordContact")(function* (userId: string, npcId: string) {
@@ -114,19 +136,36 @@ export const makeAgentCharter = (db: SchoolDb["Service"], configuredLimit: Effec
 };
 
 /** The deterministic guard every send of a school bot goes through */
-export class AgentCharter extends Context.Service<AgentCharter, {
-  /** The effective limit of consecutive agent turns (never above 10) */
-  readonly readLimit: Effect.Effect<number, SchoolDbError>;
-  readonly reserveTurn: (scopeId: string) => Effect.Effect<boolean, SchoolDbError>;
-  readonly onHumanMessage: (scopeId: string) => Effect.Effect<void, SchoolDbError>;
-  readonly turnsSinceHuman: (scopeId: string) => Effect.Effect<number, SchoolDbError>;
-  readonly guard: <A, E, R>(input: { scopeId: string; inAgentsCategory: boolean; directReply: boolean; send: Effect.Effect<A, E, R> }) => Effect.Effect<A, E | SchoolDbError | CharterSilenceError, R>;
-  readonly recordContact: (userId: string, npcId: string) => Effect.Effect<void, SchoolDbError>;
-  readonly canDm: (userId: string, npcId: string) => Effect.Effect<boolean, SchoolDbError>;
-  readonly forgetUser: (userId: string) => Effect.Effect<void, SchoolDbError>;
-}>()("discord-agent/school/AgentCharter") {
-  public static readonly layer = Layer.effect(AgentCharter, Effect.gen(function* () {
-    const db = yield* SchoolDb;
-    return makeAgentCharter(db, readConfig().pipe(Effect.map((config) => config.agentTurnLimit), Effect.provideService(SchoolDb, db)));
-  }));
+export class AgentCharter extends Context.Service<
+  AgentCharter,
+  {
+    /** The effective limit of consecutive agent turns (never above 10) */
+    readonly readLimit: Effect.Effect<number, SchoolDbError>;
+    readonly reserveTurn: (scopeId: string) => Effect.Effect<boolean, SchoolDbError>;
+    readonly onHumanMessage: (scopeId: string) => Effect.Effect<void, SchoolDbError>;
+    readonly turnsSinceHuman: (scopeId: string) => Effect.Effect<number, SchoolDbError>;
+    readonly guard: <A, E, R>(input: {
+      scopeId: string;
+      inAgentsCategory: boolean;
+      directReply: boolean;
+      send: Effect.Effect<A, E, R>;
+    }) => Effect.Effect<A, E | SchoolDbError | CharterSilenceError, R>;
+    readonly recordContact: (userId: string, npcId: string) => Effect.Effect<void, SchoolDbError>;
+    readonly canDm: (userId: string, npcId: string) => Effect.Effect<boolean, SchoolDbError>;
+    readonly forgetUser: (userId: string) => Effect.Effect<void, SchoolDbError>;
+  }
+>()("discord-agent/school/AgentCharter") {
+  public static readonly layer = Layer.effect(
+    AgentCharter,
+    Effect.gen(function* () {
+      const db = yield* SchoolDb;
+      return makeAgentCharter(
+        db,
+        readConfig().pipe(
+          Effect.map((config) => config.agentTurnLimit),
+          Effect.provideService(SchoolDb, db)
+        )
+      );
+    })
+  );
 }

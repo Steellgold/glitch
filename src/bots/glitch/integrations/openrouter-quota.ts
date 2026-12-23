@@ -13,14 +13,17 @@ const parseEpochTimestamp = (value: string | null): number | undefined => {
   return Number.isFinite(timestamp) ? timestamp : undefined;
 };
 
-export class OpenRouterQuota extends Context.Service<OpenRouterQuota, {
-  /** True when the configured model is blocked by a credit or rate limit */
-  readonly isExhausted: Effect.Effect<boolean>;
-  /** Record a 402 or 429 response returned for a real AI call */
-  readonly reportFailure: (statusCode: number, rateLimitResetHeader: string | null) => Effect.Effect<void>;
-  /** Replace the limits recomputed by the quota refresh */
-  readonly update: (limits: { creditsExhausted: boolean; freeDailyExhausted: boolean }) => Effect.Effect<void>;
-}>()("discord-agent/integrations/OpenRouterQuota") {
+export class OpenRouterQuota extends Context.Service<
+  OpenRouterQuota,
+  {
+    /** True when the configured model is blocked by a credit or rate limit */
+    readonly isExhausted: Effect.Effect<boolean>;
+    /** Record a 402 or 429 response returned for a real AI call */
+    readonly reportFailure: (statusCode: number, rateLimitResetHeader: string | null) => Effect.Effect<void>;
+    /** Replace the limits recomputed by the quota refresh */
+    readonly update: (limits: { creditsExhausted: boolean; freeDailyExhausted: boolean }) => Effect.Effect<void>;
+  }
+>()("discord-agent/integrations/OpenRouterQuota") {
   public static readonly layer = Layer.sync(OpenRouterQuota, () => {
     const state = {
       /** Recomputed at each refresh: no usable credit left for the key or the account */
@@ -30,16 +33,13 @@ export class OpenRouterQuota extends Context.Service<OpenRouterQuota, {
       /** Timestamp until which OpenRouter rate-limited (429) real AI calls */
       rateLimitedUntilTimestamp: 0,
       /** Timestamp until which OpenRouter refused real AI calls with 402 (insufficient credits) */
-      insufficientCreditsUntilTimestamp: 0,
+      insufficientCreditsUntilTimestamp: 0
     };
 
     const isExhausted = Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
 
-      return state.creditsExhausted
-        || state.freeDailyExhausted
-        || state.rateLimitedUntilTimestamp > now
-        || state.insufficientCreditsUntilTimestamp > now;
+      return state.creditsExhausted || state.freeDailyExhausted || state.rateLimitedUntilTimestamp > now || state.insufficientCreditsUntilTimestamp > now;
     });
 
     const reportFailure = Effect.fn("OpenRouterQuota.reportFailure")(function* (statusCode: number, rateLimitResetHeader: string | null) {
@@ -55,16 +55,18 @@ export class OpenRouterQuota extends Context.Service<OpenRouterQuota, {
 
       // 429: OpenRouter rate-limited a real AI call, trust the reset timestamp (epoch ms) when OpenRouter provides one:
       if (statusCode !== 429) return;
+
       const resetTimestamp = parseEpochTimestamp(rateLimitResetHeader);
       const retryDelayMs = resetTimestamp !== undefined && resetTimestamp > now ? resetTimestamp - now : UNKNOWN_RATE_LIMIT_DELAY_MS;
       state.rateLimitedUntilTimestamp = Math.max(state.rateLimitedUntilTimestamp, now + retryDelayMs);
       yield* Effect.logWarning(`OpenRouter 429 rate limit (retry in ${String(retryDelayMs)} ms)`);
     });
 
-    const update = (limits: { creditsExhausted: boolean; freeDailyExhausted: boolean }) => Effect.sync(() => {
-      state.creditsExhausted = limits.creditsExhausted;
-      state.freeDailyExhausted = limits.freeDailyExhausted;
-    });
+    const update = (limits: { creditsExhausted: boolean; freeDailyExhausted: boolean }) =>
+      Effect.sync(() => {
+        state.creditsExhausted = limits.creditsExhausted;
+        state.freeDailyExhausted = limits.freeDailyExhausted;
+      });
 
     return OpenRouterQuota.of({ isExhausted, reportFailure, update });
   });

@@ -9,19 +9,29 @@ export const leo = defineNpc({
   tokenEnv: "SCHOOL_STUDENT_1_BOT_TOKEN",
   discordId: "1585251821860036630",
   conduct: "model",
-  persona: "You are Léo, the studious student: focused, diligent, top of the class, wearing a bow tie. You ask precise questions, you are a little skeptical and you check before believing anything.",
+  persona:
+    "You are Léo, the studious student: focused, diligent, top of the class, wearing a bow tie. You ask precise questions, you are a little skeptical and you check before believing anything.",
   subjects: ["maths", "sciences", "histoire"],
   credulity: 0.2,
   confidence: 0.6,
   distortsAnswers: false,
   spontaneousRate: 0.2,
   cooldownMinutes: 25,
-  voice: { model: "fr_FR-upmc-medium", rate: 1, speaker: 1, key: "leo" },
+  voice: {
+    model: "fr_FR-upmc-medium",
+    rate: 1,
+    speaker: 1,
+    key: "leo"
+  },
   lines: {
     interrupt: ["Excusez-moi monsieur, j'ai une question précise."],
-    plead: ["Quelqu'un pourrait m'aider, s'il vous plaît ?", "J'ai vraiment besoin d'une réponse, quelqu'un ?", "S'il vous plaît, c'est important pour mon cahier !"],
+    plead: [
+      "Quelqu'un pourrait m'aider, s'il vous plaît ?",
+      "J'ai vraiment besoin d'une réponse, quelqu'un ?",
+      "S'il vous plaît, c'est important pour mon cahier !"
+    ],
     thanks: ["Merci, je note ça dans mon cahier."],
-    giveUp: ["Tant pis, je poserai la question à un autre moment."],
+    giveUp: ["Tant pis, je poserai la question à un autre moment."]
   },
-  tools: [recallNotebook],
+  tools: [recallNotebook]
 });

@@ -17,6 +17,7 @@ describe("alerts", () => {
   it("has unique ids and announcers that exist", () => {
     assert.strictEqual(new Set(ALERTS.map((alert) => alert.id)).size, ALERTS.length);
     const ids = ALL_NPCS.map((npc) => npc.id);
+
     for (const alert of ALERTS) assert.isTrue(alert.announcers.every((id) => ids.includes(id)));
   });
 
@@ -24,8 +25,20 @@ describe("alerts", () => {
     const fire = ALERTS.find((alert) => alert.id === "fire");
     assert.isDefined(fire);
     assert.strictEqual(pickAnnouncer(fire, staff)?.id, "cpe");
-    assert.strictEqual(pickAnnouncer(fire, staff.filter((member) => member.id !== "cpe"))?.id, "caretaker");
-    assert.strictEqual(pickAnnouncer(fire, staff.filter((member) => member.id === "nurse"))?.id, "nurse");
+    assert.strictEqual(
+      pickAnnouncer(
+        fire,
+        staff.filter((member) => member.id !== "cpe")
+      )?.id,
+      "caretaker"
+    );
+    assert.strictEqual(
+      pickAnnouncer(
+        fire,
+        staff.filter((member) => member.id === "nurse")
+      )?.id,
+      "nurse"
+    );
     assert.isUndefined(pickAnnouncer(fire, []));
   });
 

@@ -9,8 +9,22 @@ import { students } from "#school/npcs/students";
 import { isQuietHour, splitMessage } from "#school/runtime/npc";
 import { Effect } from "effect";
 
-const window = { intervalMinutes: 180, jitterMinutes: 30, startHour: 9, endHour: 23, timeZone: "Europe/Paris" };
-const parisHour = (timestamp: number) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hourCycle: "h23", hour: "2-digit" }).format(new Date(timestamp)));
+const window = {
+  intervalMinutes: 180,
+  jitterMinutes: 30,
+  startHour: 9,
+  endHour: 23,
+  timeZone: "Europe/Paris"
+};
+
+const parisHour = (timestamp: number) =>
+  Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Paris",
+      hourCycle: "h23",
+      hour: "2-digit"
+    }).format(new Date(timestamp))
+  );
 
 const script: CourseScript = {
   sourcesAgree: true,
@@ -18,17 +32,45 @@ const script: CourseScript = {
   parts: ["Premiere partie.", "Deuxieme partie.", "Troisieme partie."],
   conclusion: "Merci.",
   homework: "Relire.",
-  slides: [{ title: "A", bullets: ["a"] }, { title: "B", bullets: ["b"] }, { title: "C", bullets: ["c"] }, { title: "D", bullets: ["d"] }],
-  questions: [
-    { studentId: "leo", question: "Pourquoi ?", teacherAnswer: "Parce que.", referenceAnswer: "r1" },
-    { studentId: "tom", question: "Comment ?", teacherAnswer: "Comme ca.", referenceAnswer: "r2" },
+  slides: [
+    {
+      title: "A",
+      bullets: ["a"]
+    },
+    {
+      title: "B",
+      bullets: ["b"]
+    },
+    {
+      title: "C",
+      bullets: ["c"]
+    },
+    {
+      title: "D",
+      bullets: ["d"]
+    }
   ],
+  questions: [
+    {
+      studentId: "leo",
+      question: "Pourquoi ?",
+      teacherAnswer: "Parce que.",
+      referenceAnswer: "r1"
+    },
+    {
+      studentId: "tom",
+      question: "Comment ?",
+      teacherAnswer: "Comme ca.",
+      referenceAnswer: "r2"
+    }
+  ]
 };
 
 describe("nextCourseAt", () => {
   it("keeps courses inside the daily window, about three hours apart", () => {
     // 12:00 in Paris in winter (11:00 UTC):
     const noon = Date.UTC(2026, 0, 15, 11);
+
     for (const random of [0, 0.25, 0.5, 0.75, 1]) {
       const next = nextCourseAt(noon, window, random);
       const hour = parisHour(next);
@@ -54,7 +96,10 @@ describe("course script", () => {
   it("lays out exactly eight turns, so the limit of ten agent turns is never reached", () => {
     const turns = buildTurns(script, "teacher", "Sources");
     assert.strictEqual(turns.length, COURSE_TURNS);
-    assert.deepStrictEqual(turns.map((turn) => turn.speakerId), ["teacher", "teacher", "leo", "teacher", "teacher", "tom", "teacher", "teacher"]);
+    assert.deepStrictEqual(
+      turns.map((turn) => turn.speakerId),
+      ["teacher", "teacher", "leo", "teacher", "teacher", "tom", "teacher", "teacher"]
+    );
     assert.strictEqual(turns[0]?.slide, 0);
     assert.isTrue(turns[0]?.text.includes("Sources"));
     assert.isUndefined(turns[2]?.slide);
@@ -73,7 +118,10 @@ describe("text helpers", () => {
 
   it("reads the light markup of the slides", () => {
     const words = parseMarkup("un **gros** mot, ==à retenir== et ~~faux~~*!*");
-    assert.deepStrictEqual(words.map((word) => word.text), ["un", "gros", "mot,", "à", "retenir", "et", "faux", "!"]);
+    assert.deepStrictEqual(
+      words.map((word) => word.text),
+      ["un", "gros", "mot,", "à", "retenir", "et", "faux", "!"]
+    );
     assert.isTrue(words[1]?.bold);
     assert.isFalse(words[2]?.bold);
     assert.isTrue(words[4]?.mark);
@@ -101,12 +149,14 @@ describe("text helpers", () => {
 });
 
 describe("arrivals", () => {
-  it.effect("never plans more than two early and two late students, nobody both", () => Effect.gen(function* () {
-    for (let run = 0; run < 200; run += 1) {
-      const { early, late } = yield* planArrivals(students);
-      assert.isAtMost(early.length, 2);
-      assert.isAtMost(late.length, 2);
-      assert.isFalse(early.some((student) => late.includes(student)));
-    }
-  }));
+  it.effect("never plans more than two early and two late students, nobody both", () =>
+    Effect.gen(function* () {
+      for (let run = 0; run < 200; run += 1) {
+        const { early, late } = yield* planArrivals(students);
+        assert.isAtMost(early.length, 2);
+        assert.isAtMost(late.length, 2);
+        assert.isFalse(early.some((student) => late.includes(student)));
+      }
+    })
+  );
 });

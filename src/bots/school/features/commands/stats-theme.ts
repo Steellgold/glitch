@@ -10,5 +10,5 @@ export const schoolStatsPalette: StatsPalette = {
   accent: "#8fd19e",
   highlight: "#f2d45c",
   good: "#a6e3b4",
-  bad: "#e8806f",
+  bad: "#e8806f"
 };

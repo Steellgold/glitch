@@ -6,9 +6,18 @@ import { Schema } from "effect";
 
 describe("registry", () => {
   it("holds one teacher, five students and five staff members, plus the optional staff", () => {
-    assert.lengthOf(ALL_NPCS.filter((npc) => npc.kind === "teacher"), 1);
-    assert.lengthOf(ALL_NPCS.filter((npc) => npc.kind === "student"), 5);
-    assert.lengthOf(ALL_NPCS.filter((npc) => npc.kind === "staff"), 5 + 6);
+    assert.lengthOf(
+      ALL_NPCS.filter((npc) => npc.kind === "teacher"),
+      1
+    );
+    assert.lengthOf(
+      ALL_NPCS.filter((npc) => npc.kind === "student"),
+      5
+    );
+    assert.lengthOf(
+      ALL_NPCS.filter((npc) => npc.kind === "staff"),
+      5 + 6
+    );
   });
 
   it("gives every bot its own id and its own token variable", () => {
@@ -18,8 +27,15 @@ describe("registry", () => {
   });
 
   it("starts only the bots whose token is set", () => {
-    const enabled = enabledNpcs({ SCHOOL_TEACHER_BOT_TOKEN: "x", SCHOOL_STUDENT_1_BOT_TOKEN: "y", SCHOOL_STUDENT_2_BOT_TOKEN: "" });
-    assert.deepStrictEqual(enabled.map((npc) => npc.id), ["teacher", "leo"]);
+    const enabled = enabledNpcs({
+      SCHOOL_TEACHER_BOT_TOKEN: "x",
+      SCHOOL_STUDENT_1_BOT_TOKEN: "y",
+      SCHOOL_STUDENT_2_BOT_TOKEN: ""
+    });
+    assert.deepStrictEqual(
+      enabled.map((npc) => npc.id),
+      ["teacher", "leo"]
+    );
   });
 
   it("gives students different levels of credulity", () => {
@@ -32,6 +48,7 @@ describe("registry", () => {
 describe("personalities", () => {
   it("gives the ten known bots their Discord id and a character in their persona", () => {
     const known = ["teacher", "leo", "mia", "tom", "zoe", "max", "cpe", "nurse", "librarian", "caretaker"];
+
     for (const id of known) {
       const npc = ALL_NPCS.find((candidate) => candidate.id === id);
       assert.match(npc?.discordId ?? "", /^\d{17,20}$/u);
@@ -67,7 +84,18 @@ describe("voices", () => {
 
 describe("orders", () => {
   it("decodes a valid order and refuses an unknown one", () => {
-    assert.strictEqual(Schema.decodeUnknownSync(Order)({ type: "leave", id: "1" }).type, "leave");
-    assert.throws(() => Schema.decodeUnknownSync(Order)({ type: "deleteChannel", id: "1" }));
+    assert.strictEqual(
+      Schema.decodeUnknownSync(Order)({
+        type: "leave",
+        id: "1"
+      }).type,
+      "leave"
+    );
+    assert.throws(() =>
+      Schema.decodeUnknownSync(Order)({
+        type: "deleteChannel",
+        id: "1"
+      })
+    );
   });
 });

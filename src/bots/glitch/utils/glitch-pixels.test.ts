@@ -5,7 +5,10 @@ const glitchPattern = /<a:glitch_[a-z_]+:\d+>/gu;
 
 describe("addGlitchPixels", () => {
   it("keeps every word in order", () => {
-    const result = addGlitchPixels("tu captes du réseau", () => 0.5).replace(glitchPattern, "").split(" ").filter(Boolean);
+    const result = addGlitchPixels("tu captes du réseau", () => 0.5)
+      .replace(glitchPattern, "")
+      .split(" ")
+      .filter(Boolean);
     expect(result).toEqual(["tu", "captes", "du", "réseau"]);
   });
 
@@ -14,7 +17,9 @@ describe("addGlitchPixels", () => {
   });
 
   it("never exceeds 5 glitches nor 2000 characters, whatever the message", () => {
-    const text = Array.from({ length: 300 }, () => "mot").join(" ").slice(0, 1500);
+    const text = Array.from({ length: 300 }, () => "mot")
+      .join(" ")
+      .slice(0, 1500);
     const result = addGlitchPixels(text, () => 0);
     expect(result.length).toBeLessThanOrEqual(2000);
     expect(result.match(glitchPattern)?.length ?? 0).toBeLessThanOrEqual(5);

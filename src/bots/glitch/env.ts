@@ -24,5 +24,5 @@ export const env = {
   // SQLite file where every AI request is counted (mount a persistent volume on its folder to keep it across deployments):
   GLITCH_STATS_DB_PATH: Config.String("GLITCH_STATS_DB_PATH").pipe(Config.withDefault("data/stats.sqlite")),
 
-  ...coreEnv,
+  ...coreEnv
 };

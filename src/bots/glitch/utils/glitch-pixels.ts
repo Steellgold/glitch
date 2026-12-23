@@ -2,7 +2,7 @@
 export const GLITCH_PIXEL_IDS: Record<string, string> = {
   glitch_scramble: "1584018599851597884",
   glitch_dropout: "1584018601596289086",
-  glitch_jitter: "1584018603219619900",
+  glitch_jitter: "1584018603219619900"
 };
 
 const GLITCH_PIXELS = Object.entries(GLITCH_PIXEL_IDS).map(([name, id]) => `<a:${name}:${id}>`);
@@ -25,11 +25,15 @@ export const addGlitchPixels = (text: string, random: () => number): string => {
   // Build a run of random pixels, as long as the caps allow it:
   const buildRun = (): string => {
     if (random() >= gapChance) return "";
+
     const wantedLength = 1 + Math.floor(random() * maxRunLength);
     let run = "";
+
     for (let index = 0; index < wantedLength && remaining > 0; index += 1) {
       const pixel = GLITCH_PIXELS[Math.floor(random() * GLITCH_PIXELS.length)] ?? "";
+
       if (length + pixel.length + 1 > MAX_LENGTH) break;
+
       run += pixel;
       length += pixel.length;
       remaining -= 1;
@@ -43,10 +47,12 @@ export const addGlitchPixels = (text: string, random: () => number): string => {
   const parts: string[] = [];
   const firstRun = buildRun();
   if (firstRun !== "") parts.push(firstRun);
+
   for (const word of text.split(" ")) {
     parts.push(word);
     const run = buildRun();
     if (run !== "") parts.push(run);
   }
+
   return parts.join(" ");
 };

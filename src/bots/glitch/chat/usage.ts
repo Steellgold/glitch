@@ -25,5 +25,5 @@ export const aiUsage = {
     if (reasoningTokens !== undefined && reasoningTokens > 0) outputDetails.push(`${String(reasoningTokens)} reasoning`);
 
     return `${formatTokenCount(usage.inputTokens, inputDetails)} input tokens | ${formatTokenCount(usage.outputTokens, outputDetails)} output tokens`;
-  },
+  }
 };

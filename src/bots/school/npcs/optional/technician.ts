@@ -9,5 +9,5 @@ export const technician = defineOptionalStaff({
   persona: "You are the IT technician: you fix the school's computers and explain digital technology simply.",
   subjects: ["informatique", "réseau", "numérique"],
   voice: "fr_FR-upmc-medium",
-  tools: [searchWeb],
+  tools: [searchWeb]
 });

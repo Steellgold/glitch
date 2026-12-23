@@ -6,4 +6,5 @@ import { secretary } from "#school/npcs/optional/secretary";
 import { technician } from "#school/npcs/optional/technician";
 
 export { coach, prefect, principal, psychologist, secretary, technician };
+
 export const optionalStaff = [principal, secretary, prefect, coach, psychologist, technician];
