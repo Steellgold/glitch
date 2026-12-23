@@ -8,7 +8,7 @@ import { describeChannel } from "#school/runtime/channel-info";
 import { CurrentNpc, splitMessage } from "#school/runtime/npc";
 import { VoicePlayer } from "#school/voice/voice-player";
 import { pickVoiceRoom } from "#school/voice/voice-rooms";
-import { ChannelType, PermissionFlagsBits, ThreadAutoArchiveDuration } from "discord.js";
+import { ChannelType, PermissionFlagsBits, Routes, ThreadAutoArchiveDuration } from "discord.js";
 import { Effect, Schema } from "effect";
 
 const DISCORD_MESSAGE_LIMIT = 1900;
@@ -121,6 +121,16 @@ export const ordersTrigger = Effect.gen(function* () {
       const channel = yield* verifyCourseChannel();
       const thread = yield* tryDiscord(() => channel.threads.create({ name: order.name, autoArchiveDuration: ThreadAutoArchiveDuration.OneHour }));
       return thread.id;
+    }
+
+    // Set (or clear) the status line of an existing voice channel, only in an authorized category:
+    if (order.type === "setVoiceStatus") {
+      const channel = yield* tryDiscord(() => client.channels.fetch(order.channelId));
+      if (channel?.isVoiceBased() !== true || channel.isThread() || channel.parentId === null || !AUTHORIZED_VOICE_CATEGORIES.includes(channel.parentId)) {
+        return yield* new OrderRefusedError({ reason: "The voice channel is not in an authorized category" });
+      }
+      yield* tryDiscord(() => client.rest.put(Routes.channelVoiceStatus(order.channelId), { body: { status: order.status } }));
+      return undefined;
     }
 
     // Draw an existing voice channel where everyone fits, in an authorized category:

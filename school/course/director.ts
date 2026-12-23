@@ -4,6 +4,7 @@ import type { NpcDefinition } from "#school/sdk/npc";
 import type { Topic } from "#school/topics";
 import type { Clip } from "#school/voice/voice-tts";
 import { playAlert } from "#school/course/alerts";
+import { planArrivals, playEarlyArrival, playLateArrival } from "#school/course/arrivals";
 import { INTERLUDE_TURNS, playInterlude } from "#school/course/interlude";
 import { nextCourseAt } from "#school/course/schedule";
 import { buildTurns, COURSE_TURNS, spokenWords, writeCourseScript } from "#school/course/script";
@@ -24,6 +25,8 @@ import { join } from "node:path";
 
 const PREPARATION_MS = 10 * 60 * 1000;
 const ANNOUNCEMENT_MS = 5 * 60 * 1000;
+/** Early arrivals need at least this much time before the start */
+const EARLY_MIN_REMAINING_MS = 90 * 1000;
 const QUESTION_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_TOPIC_ATTEMPTS = 3;
 const MIN_WORDS = 550;
@@ -117,15 +120,6 @@ export const runCourse = Effect.fn("runCourse")(function* (startAt: number | und
   }
   yield* db.run("UPDATE lesson_sessions SET timing_json = ?, audio_paths_json = ? WHERE id = ?", JSON.stringify(clips.map((clip) => clip.durationMs)), JSON.stringify(clips.map((clip) => clip.file)), sessionId);
 
-  // Announce five minutes before the start, then wait for the start (a human request starts at once):
-  if (startAt !== undefined) {
-    yield* Effect.sleep(Math.max(0, startAt - ANNOUNCEMENT_MS - (yield* Clock.currentTimeMillis)));
-    yield* children.request(teacher.id, { type: "say", channelId: parentChannelId, text: `Cours dans cinq minutes : **${topic.label}**. Rendez-vous dans le fil du cours.`, files: [], scopeIds: [`channel:${parentChannelId}`] }, ORDER_TIMEOUT_MS).pipe(
-      Effect.catch((error) => Effect.logWarning(`Announcement not sent: ${error.message}`)),
-    );
-    yield* Effect.sleep(Math.max(0, startAt - (yield* Clock.currentTimeMillis)));
-  }
-
   // Draw an existing voice channel (never create one), or skip the course:
   let roomId: string | undefined;
   if (voiceMode) {
@@ -138,27 +132,66 @@ export const runCourse = Effect.fn("runCourse")(function* (startAt: number | und
     roomId = picked;
   }
 
+  // The teacher joins the room and puts the course in its status (a voice channel status of the AGENTS category), the others join at the start:
+  const joined: string[] = [];
+  const openRoom = Effect.gen(function* () {
+    if (roomId === undefined || joined.includes(teacher.id)) return;
+    const ok = yield* children.request(teacher.id, { type: "join", channelId: roomId }, ORDER_TIMEOUT_MS).pipe(Effect.as(true), Effect.catch(() => Effect.succeed(false)));
+    if (!ok) {
+      voiceMode = false;
+      return;
+    }
+    joined.push(teacher.id);
+    yield* children.request(teacher.id, { type: "setVoiceStatus", channelId: roomId, status: `Cours : ${topic.label}`.slice(0, 100) }, ORDER_TIMEOUT_MS).pipe(
+      Effect.catch((error) => Effect.logWarning(`Voice channel status not set: ${error.message}`)),
+    );
+  });
+  const leaveAll = Effect.gen(function* () {
+    if (roomId !== undefined && joined.includes(teacher.id)) yield* children.request(teacher.id, { type: "setVoiceStatus", channelId: roomId, status: "" }, ORDER_TIMEOUT_MS).pipe(Effect.ignore);
+    yield* Effect.forEach(joined, (npcId) => children.request(npcId, { type: "leave" }, ORDER_TIMEOUT_MS).pipe(Effect.ignore), { discard: true });
+  });
+
+  // Who comes early, who comes late (most courses: nobody):
+  const arrivals = yield* planArrivals(onlineStudents);
+
+  // Announce five minutes before the start with the meeting place (no mention), the teacher already in the room, then wait for the start (a human request starts at once):
+  if (startAt !== undefined) {
+    yield* Effect.sleep(Math.max(0, startAt - ANNOUNCEMENT_MS - (yield* Clock.currentTimeMillis)));
+    yield* openRoom;
+    const place = roomId === undefined || !voiceMode ? "ici même, dans le fil du cours" : `dans le salon vocal <#${roomId}>, le fil du cours s'ouvrira ici`;
+    yield* children.request(teacher.id, { type: "say", channelId: parentChannelId, text: `Cours dans cinq minutes : **${topic.label}**. Rendez-vous ${place}.`, files: [], scopeIds: [`channel:${parentChannelId}`] }, ORDER_TIMEOUT_MS).pipe(
+      Effect.catch((error) => Effect.logWarning(`Announcement not sent: ${error.message}`)),
+    );
+    // Some students come early and chat with the teacher, waiting a little between them (only when the room is open and there is time):
+    for (const student of arrivals.early) {
+      if (!voiceMode || roomId === undefined || startAt - (yield* Clock.currentTimeMillis) < EARLY_MIN_REMAINING_MS) break;
+      yield* Effect.sleep((5 + Math.floor((yield* Random.next) * 40)) * 1000);
+      if (yield* playEarlyArrival({ roomId, tts, teacher }, student).pipe(Effect.catch(() => Effect.succeed(false)))) joined.push(student.id);
+    }
+    yield* Effect.sleep(Math.max(0, startAt - (yield* Clock.currentTimeMillis)));
+  }
+
   // Open the course thread (the only Discord write of the school, checked by the charter), and use the topic for good:
   const threadId = yield* children.request(teacher.id, { type: "createThread", name: `Session du ${new Date(yield* Clock.currentTimeMillis).toLocaleDateString("fr-FR", { timeZone: config.timeZone })} : ${topic.label}`.slice(0, 100) }, ORDER_TIMEOUT_MS);
   if (threadId === undefined) {
     yield* releaseTopic(topic.slug);
+    yield* leaveAll;
     return yield* Effect.logWarning("Course skipped: no thread was created");
   }
   yield* markTopicUsed(topic.slug, sessionId, JSON.stringify(sources));
   yield* db.run("UPDATE lesson_sessions SET status = 'running', thread_id = ?, voice_channel_id = ? WHERE id = ?", threadId, roomId ?? null, sessionId);
 
   // Everyone online joins the voice channel, one after the other:
+  yield* openRoom;
   const participants = ALL_NPCS.filter((npc) => readyIds.includes(npc.id));
-  const joined: string[] = [];
   if (roomId !== undefined) {
     for (const npc of participants) {
+      if (joined.includes(npc.id) || arrivals.late.some((student) => student.id === npc.id)) continue;
       const ok = yield* children.request(npc.id, { type: "join", channelId: roomId }, ORDER_TIMEOUT_MS).pipe(Effect.as(true), Effect.catch(() => Effect.succeed(false)));
       if (ok) joined.push(npc.id);
-      else if (npc.id === teacher.id) voiceMode = false;
       yield* Effect.sleep("2 seconds");
     }
   }
-  const leaveAll = Effect.forEach(joined, (npcId) => children.request(npcId, { type: "leave" }, ORDER_TIMEOUT_MS).pipe(Effect.ignore), { discard: true });
 
   // Maybe a staff member walks in after one of the teacher's explanations (only when the turn limit leaves room for it):
   const interludeChance = config.interludeChance;
@@ -175,6 +208,13 @@ export const runCourse = Effect.fn("runCourse")(function* (startAt: number | und
       const speak = voiceMode && roomId !== undefined && clip !== undefined ? children.request(turn.speakerId, { type: "play", file: clip.file, scopeId: `voice:${roomId}` }, clip.durationMs + ORDER_TIMEOUT_MS) : Effect.sleep(readingDelayMs(turn.text));
       yield* Effect.all([say, speak], { concurrency: 2, discard: true });
       yield* Effect.sleep("2 seconds");
+
+      // The late students come in after the intro and the teacher reacts (spoken only, the thread keeps its limit):
+      if (index === 0 && voiceMode && roomId !== undefined) {
+        for (const student of arrivals.late) {
+          if (yield* playLateArrival({ roomId, tts, teacher }, student).pipe(Effect.catch(() => Effect.succeed(false)))) joined.push(student.id);
+        }
+      }
 
       // The visit of a staff member (a failure only skips the scene, the course goes on):
       if (index === interludeAfter) {

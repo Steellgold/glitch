@@ -1,10 +1,13 @@
 import type { CourseScript } from "#school/course/script";
 import { assert, describe, it } from "@effect/vitest";
+import { planArrivals } from "#school/course/arrivals";
 import { readingDelayMs } from "#school/course/director";
 import { nextCourseAt } from "#school/course/schedule";
 import { buildTurns, COURSE_TURNS, spokenWords } from "#school/course/script";
 import { parseMarkup, wrapText } from "#school/course/slides";
+import { students } from "#school/npcs/students";
 import { isQuietHour, splitMessage } from "#school/runtime/npc";
+import { Effect } from "effect";
 
 const window = { intervalMinutes: 180, jitterMinutes: 30, startHour: 9, endHour: 23, timeZone: "Europe/Paris" };
 const parisHour = (timestamp: number) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hourCycle: "h23", hour: "2-digit" }).format(new Date(timestamp)));
@@ -95,4 +98,15 @@ describe("text helpers", () => {
     assert.isTrue(isQuietHour(Date.UTC(2026, 0, 15, 2), window));
     assert.isFalse(isQuietHour(Date.UTC(2026, 0, 15, 11), window));
   });
+});
+
+describe("arrivals", () => {
+  it.effect("never plans more than two early and two late students, nobody both", () => Effect.gen(function* () {
+    for (let run = 0; run < 200; run += 1) {
+      const { early, late } = yield* planArrivals(students);
+      assert.isAtMost(early.length, 2);
+      assert.isAtMost(late.length, 2);
+      assert.isFalse(early.some((student) => late.includes(student)));
+    }
+  }));
 });

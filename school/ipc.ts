@@ -12,6 +12,8 @@ export const Order = Schema.Union([
   Schema.Struct({ type: Schema.Literal("pickVoiceRoom"), id: Schema.String, botsNeeded: Schema.Number }),
   // Read the messages humans wrote in a channel after the given message (the teacher only); the reply holds a JSON list of texts:
   Schema.Struct({ type: Schema.Literal("readHumanMessages"), id: Schema.String, channelId: Schema.String, afterMessageId: Schema.optionalKey(Schema.String) }),
+  // Set the status of a voice channel of an authorized category, or clear it with an empty text (the teacher only):
+  Schema.Struct({ type: Schema.Literal("setVoiceStatus"), id: Schema.String, channelId: Schema.String, status: Schema.String }),
   Schema.Struct({ type: Schema.Literal("join"), id: Schema.String, channelId: Schema.String }),
   Schema.Struct({ type: Schema.Literal("leave"), id: Schema.String }),
 ]);
