@@ -1,7 +1,6 @@
 import type { SchoolDbError } from "#school/integrations/school-db.client";
 import type { NpcTool, ToolServices } from "#school/sdk/npc";
 import type { JSONSchema7, LanguageModel } from "ai";
-import { CLOUDFLARE_MODELS } from "#core/cloudflare-models";
 import { AiStats } from "#core/stats.client";
 import { schoolEnv } from "#school/env";
 import { readConfig } from "#school/integrations/school-config";
@@ -29,8 +28,13 @@ type GenerateInput = {
 };
 type Failure = SchoolAiError | SchoolAiBudgetError | SchoolDbError;
 
-// A single Cloudflare model for the school, so the bots sound the same from one reply to the next (the gateway takes over when it fails):
-const SCHOOL_MODELS = CLOUDFLARE_MODELS.filter((model) => model.id === "@cf/google/gemma-4-26b-a4b-it");
+// Cloudflare models of the school, tried in this order and priced in neurons per token (Workers AI pricing page, update both together).
+// Plain instruct models first: gemma-4 and glm-4.7-flash are reasoning models, they think before answering, which makes them slow, makes them time out and eats the output limit, so only gemma-4 stays, last. Mistral writes the best French, the cheap Llama 8B takes over when the day budget no longer covers a Mistral call:
+const SCHOOL_MODELS = [
+  { id: "@cf/mistralai/mistral-small-3.1-24b-instruct", neuronsPerInputToken: 31_876 / 1_000_000, neuronsPerOutputToken: 50_488 / 1_000_000 },
+  { id: "@cf/meta/llama-3.1-8b-instruct-fp8-fast", neuronsPerInputToken: 4119 / 1_000_000, neuronsPerOutputToken: 34_868 / 1_000_000 },
+  { id: "@cf/google/gemma-4-26b-a4b-it", neuronsPerInputToken: 9091 / 1_000_000, neuronsPerOutputToken: 27_273 / 1_000_000 },
+] as const;
 const DEFAULT_MAX_OUTPUT_TOKENS = 400;
 // Cautious estimate of characters per token, to check the neuron budget before a call:
 const CHARS_PER_TOKEN_ESTIMATE = 3;
@@ -123,12 +127,16 @@ export class SchoolAi extends Context.Service<SchoolAi, {
       });
 
       let lastError: SchoolAiError | undefined;
+      let budgetError: SchoolAiBudgetError | undefined;
       for (const model of SCHOOL_MODELS) {
         // Stop when the neurons of the day (counted by every school process in the statistics) would pass the cap:
         const startedAt = yield* Clock.currentTimeMillis;
         const spent = yield* stats.neuronsSince(startedAt - (startedAt % DAY_MS)).pipe(Effect.catch(() => Effect.succeed(0)));
         const worstCase = estimatedInputTokens * model.neuronsPerInputToken + maxOutputTokens * model.neuronsPerOutputToken;
-        if (spent + worstCase > neuronsDaily) return yield* new SchoolAiBudgetError({ message: "The daily Cloudflare neuron budget of the school is reached" });
+        if (spent + worstCase > neuronsDaily) {
+          budgetError = new SchoolAiBudgetError({ message: "The daily Cloudflare neuron budget of the school is reached" });
+          continue;
+        }
 
         const messages: Record<string, unknown>[] = [{ role: "system", content: input.instructions }, { role: "user", content: input.conversation }];
         let inputTokens = 0;
@@ -190,7 +198,7 @@ export class SchoolAi extends Context.Service<SchoolAi, {
         yield* saveStats({ provider: "cloudflare", sdk: "fetch", model: model.id, startedAt, success: true, inputTokens, outputTokens, neurons });
         return { text: outcome.success, inputTokens, outputTokens } satisfies SchoolAiResult;
       }
-      return yield* lastError ?? new SchoolAiError({ message: "No Cloudflare model is available", cause: new Error("no model") });
+      return yield* lastError ?? budgetError ?? new SchoolAiError({ message: "No Cloudflare model is available", cause: new Error("no model") });
     });
 
     // The Vercel AI Gateway, with the tools run by the AI SDK:
