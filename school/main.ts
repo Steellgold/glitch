@@ -19,6 +19,9 @@ import { VoiceTts } from "#school/voice/voice-tts";
 import { ActivityType, GatewayIntentBits } from "discord.js";
 import { Cause, Config, Effect, Layer, Random, Redacted } from "effect";
 
+// Exit code that tells the supervisor not to restart the bot (a setting to fix first):
+const NO_RESTART_EXIT_CODE = 78;
+
 // Uncaught exception handler (outside any Effect fiber):
 process.on("uncaughtException", (error, origin) => {
   Effect.runSync(Effect.logError(`Process Exception: ${origin}`, error).pipe(Effect.provide(loggerLayer)));
@@ -72,7 +75,10 @@ const main = Effect.gen(function* () {
   // Connect to Discord:
   const token = yield* npcEnv.SCHOOL_NPC_TOKEN;
   const client = yield* DiscordClient;
-  yield* tryDiscord(() => client.login(Redacted.value(token)));
+  yield* tryDiscord(() => client.login(Redacted.value(token))).pipe(
+    // A missing privileged intent never fixes itself, so say what to do and tell the supervisor not to restart this bot:
+    Effect.tapError((error) => String(error.cause).includes("disallowed intents") ? Effect.logError(`${npc.displayName} cannot start: enable "Message Content Intent" for this bot in the Discord Developer Portal (Bot tab, Privileged Gateway Intents), then redeploy.`).pipe(Effect.andThen(Effect.sync(() => process.exit(NO_RESTART_EXIT_CODE)))) : Effect.void),
+  );
 
   // Run until SIGTERM or SIGINT, then stop listening before the layers drain and close:
   return yield* Effect.never;

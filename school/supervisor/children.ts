@@ -72,6 +72,10 @@ export class Children extends Context.Service<Children, {
           waiting.reject(new Error(`${npcId} stopped`));
         }
         if (stopping) return;
+        if (code === 78) {
+          process.stderr.write(`[school] ${npcId} will not restart: fix its Discord Developer Portal settings (Message Content Intent), then redeploy\n`);
+          return;
+        }
         // Without the main bot, every other bot stops too (they restart when it is ready again):
         if (npcId === mainId) for (const other of processes.values()) other.kill("SIGTERM");
         process.stderr.write(`[school] ${npcId} stopped with code ${String(code)}, restarting in ${String(RESTART_DELAY_MS / 1000)}s\n`);
