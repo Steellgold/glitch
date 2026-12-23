@@ -6,7 +6,7 @@ import { schoolEnv } from "#school/env";
 import { readConfig } from "#school/integrations/school-config";
 import { SchoolDb } from "#school/integrations/school-db.client";
 import { findNpc } from "#school/npcs/registry";
-import { createGateway, generateText, jsonSchema, stepCountIs, tool } from "ai";
+import { createGateway, generateText, jsonSchema, Output, stepCountIs, tool } from "ai";
 import { Clock, Context, Effect, Layer, Option, Redacted, Schema } from "effect";
 
 const REQUEST_TIMEOUT = "60 seconds";
@@ -265,16 +265,50 @@ export class SchoolAi extends Context.Service<SchoolAi, {
     });
 
     const generateJson = Effect.fn("SchoolAi.generateJson")(function* <S extends Schema.Constraint>(input: Omit<GenerateInput, "tools"> & { schema: S }) {
-      // A reply that is not the expected JSON is asked again from the AI Gateway (the light Llama writes broken JSON now and then):
-      const tryWith = Effect.fn("SchoolAi.generateJson.try")(function* (gatewayOnly: boolean) {
-        const result = yield* generate({ ...input, gatewayOnly, maxOutputTokens: input.maxOutputTokens ?? 600, instructions: `${input.instructions}\n\nRéponds uniquement avec un objet JSON valide, sans texte autour ni bloc de code.` });
+      // Structured output through the AI Gateway: the model is forced to follow the JSON schema, then the reply is checked again with the schema:
+      const structured = Effect.fn("SchoolAi.generateJson.structured")(function* () {
+        if (gatewayModel === undefined) return yield* new SchoolAiError({ message: "AI_GATEWAY_API_KEY is not set", cause: new Error("no key") });
+        yield* takeBudget(input.npcId);
+        const startedAt = yield* Clock.currentTimeMillis;
+        const document = Schema.toJsonSchemaDocument(input.schema);
+        const schema = Object.keys(document.definitions).length > 0 ? { ...document.schema, $defs: document.definitions } : document.schema;
+        const outcome = yield* Effect.result(Effect.tryPromise({
+          try: (signal) => generateText({
+            model: gatewayModel,
+            abortSignal: signal,
+            instructions: input.instructions,
+            messages: [{ role: "user", content: input.conversation }],
+            maxOutputTokens: input.maxOutputTokens ?? 600,
+            output: Output.object({ schema: jsonSchema(schema as JSONSchema7) }),
+          }),
+          catch: (cause) => new SchoolAiError({ message: "School AI structured request failed", cause }),
+        }).pipe(Effect.timeoutOrElse({
+          duration: REQUEST_TIMEOUT,
+          orElse: () => Effect.fail(new SchoolAiError({ message: "School AI request timed out", cause: new Error("timeout") })),
+        })));
+        if (outcome._tag === "Failure") {
+          yield* saveStats({ provider: "gateway", sdk: "ai-sdk", model: modelId, startedAt, success: false, error: outcome.failure.message });
+          yield* Effect.logWarning(`Structured output failed: ${String(outcome.failure.cause).slice(0, 500)}`);
+          return yield* outcome.failure;
+        }
+        yield* saveStats({ provider: "gateway", sdk: "ai-sdk", model: modelId, startedAt, success: true, inputTokens: outcome.success.usage.inputTokens ?? 0, outputTokens: outcome.success.usage.outputTokens ?? 0, neurons: null });
+        return yield* (Schema.decodeUnknownEffect(input.schema)(outcome.success.output) as Effect.Effect<S["Type"], Schema.SchemaError>).pipe(
+          Effect.tapError((cause) => Effect.logWarning(`Structured reply refused by the schema: ${cause.message.slice(0, 500)}`)),
+          Effect.mapError((cause) => new SchoolAiError({ message: "The model reply does not match the schema", cause })),
+        );
+      });
+
+      // Plain text JSON from Cloudflare (cheap), unless the caller wants the structured output; a failure falls back on the structured output:
+      const fromText = Effect.fn("SchoolAi.generateJson.text")(function* () {
+        const result = yield* generate({ ...input, maxOutputTokens: input.maxOutputTokens ?? 600, instructions: `${input.instructions}\n\nRéponds uniquement avec un objet JSON valide, sans texte autour ni bloc de code.` });
         const json = extractJsonObject(result.text);
         return yield* (Schema.decodeUnknownEffect(Schema.fromJsonString(input.schema))(json) as Effect.Effect<S["Type"], Schema.SchemaError>).pipe(
-          Effect.tapError((cause) => Effect.logWarning(`JSON reply refused (${gatewayOnly ? "gateway" : "cloudflare"}): ${cause.message.slice(0, 500)} | start of the reply: ${json.slice(0, 200)}`)),
+          Effect.tapError((cause) => Effect.logWarning(`JSON reply refused: ${cause.message.slice(0, 500)} | start of the reply: ${json.slice(0, 200)}`)),
           Effect.mapError((cause) => new SchoolAiError({ message: "The model reply is not the expected JSON", cause })),
         );
       });
-      return yield* tryWith(input.gatewayOnly === true).pipe(Effect.catchTag("SchoolAiError", (error) => gatewayModel === undefined || input.gatewayOnly === true ? Effect.fail(error) : tryWith(true)));
+      if (input.gatewayOnly === true) return yield* structured();
+      return yield* fromText().pipe(Effect.catchTag("SchoolAiError", (error) => gatewayModel === undefined ? Effect.fail(error) : structured()));
     });
 
     return SchoolAi.of({ generate, generateJson });
