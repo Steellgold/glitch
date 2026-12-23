@@ -101,7 +101,7 @@ describe("course script", () => {
       ["teacher", "teacher", "leo", "teacher", "teacher", "tom", "teacher", "teacher"]
     );
     assert.strictEqual(turns[0]?.slide, 0);
-    assert.isTrue(turns[0]?.text.includes("Sources"));
+    assert.isTrue(turns[0]?.display.includes("Sources"));
     assert.isUndefined(turns[2]?.slide);
   });
 

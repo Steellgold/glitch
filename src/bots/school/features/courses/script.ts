@@ -40,7 +40,10 @@ export type CourseScript = typeof CourseScript.Type;
 /** One speech of the course: a message in the thread and, with voice, a clip */
 export type Turn = {
   readonly speakerId: string;
+  /** What is spoken (plain prose, read by the voice) */
   readonly text: string;
+  /** What is written in the thread (the same words laid out with markdown) */
+  readonly display: string;
   /** Index of the slide posted with this turn, if any */
   readonly slide: number | undefined;
 };
@@ -56,25 +59,63 @@ export const spokenWords = (script: CourseScript) => countWords([script.intro, .
 /** Number of agent turns in the course: intro, 3 parts, 2 question and answer pairs, conclusion merged into the last part */
 export const COURSE_TURNS = 8;
 
+/** Cut a block of speech into short paragraphs of two or three sentences, so the thread is not a wall of text */
+export const paragraphs = (text: string) => {
+  const result: string[] = [];
+  let current = "";
+
+  for (const sentence of text.trim().split(/(?<=[.!?…])\s+/u)) {
+    current = current === "" ? sentence : `${current} ${sentence}`;
+
+    if (current.length < 300) continue;
+
+    result.push(current);
+    current = "";
+  }
+
+  if (current !== "") result.push(current);
+
+  return result.join("\n\n");
+};
+
 /**
  * Lay the script out as exactly eight turns (so the agent turn limit of ten is never reached):
  * intro, part 1, question 1, answer 1, part 2, question 2, answer 2, part 3 with the conclusion
  */
 export const buildTurns = (script: CourseScript, teacherId: string, sourcesText: string): Turn[] => {
   const [first, second] = script.questions;
+  // Each teacher turn has its spoken words and its layout in the thread (sources and homework are written, never spoken):
   const teacherTurns = [
-    `${script.intro}\n\n${sourcesText}`,
-    script.parts[0],
-    first.teacherAnswer,
-    script.parts[1],
-    second.teacherAnswer,
-    `${script.parts[2]}\n\n${script.conclusion}\n\n**Devoir :** ${script.homework}`
+    {
+      text: script.intro,
+      display: `### Introduction\n\n${paragraphs(script.intro)}\n\n${sourcesText}`
+    },
+    {
+      text: script.parts[0],
+      display: `### Partie 1\n\n${paragraphs(script.parts[0])}`
+    },
+    {
+      text: first.teacherAnswer,
+      display: paragraphs(first.teacherAnswer)
+    },
+    {
+      text: script.parts[1],
+      display: `### Partie 2\n\n${paragraphs(script.parts[1])}`
+    },
+    {
+      text: second.teacherAnswer,
+      display: paragraphs(second.teacherAnswer)
+    },
+    {
+      text: `${script.parts[2]} ${script.conclusion} Pour la prochaine fois : ${script.homework}`,
+      display: `### Partie 3\n\n${paragraphs(script.parts[2])}\n\n### Conclusion\n\n${paragraphs(script.conclusion)}\n\n**Devoir :** ${script.homework}`
+    }
   ];
   // One slide per teacher turn, in order, as many as the script holds:
   const withSlide = (index: number) => (index < script.slides.length ? index : undefined);
-  const [intro, part1, answer1, part2, answer2, part3] = teacherTurns.map((text, index) => ({
+  const [intro, part1, answer1, part2, answer2, part3] = teacherTurns.map((turn, index) => ({
     speakerId: teacherId,
-    text,
+    ...turn,
     slide: withSlide(index)
   }));
 
@@ -86,6 +127,7 @@ export const buildTurns = (script: CourseScript, teacherId: string, sourcesText:
     {
       speakerId: first.studentId,
       text: first.question,
+      display: `> ${first.question}`,
       slide: undefined
     },
     answer1,
@@ -93,6 +135,7 @@ export const buildTurns = (script: CourseScript, teacherId: string, sourcesText:
     {
       speakerId: second.studentId,
       text: second.question,
+      display: `> ${second.question}`,
       slide: undefined
     },
     answer2,

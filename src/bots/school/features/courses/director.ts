@@ -396,7 +396,7 @@ export const runCourse = Effect.fn("runCourse")(function* (startAt: number | und
         {
           type: "say",
           channelId: threadId,
-          text: turn.text,
+          text: turn.display,
           files: slideFile === undefined ? [] : [slideFile],
           scopeIds: [`thread:${threadId}`]
         },
