@@ -26,9 +26,11 @@ Each family has its own Discord tokens, environment prefix and data. They never 
 | `pnpm install --frozen-lockfile` | Install dependencies and configure Git hooks |
 | `pnpm run dev` | Watch `src/` and run the bots selected by `BOTS` |
 | `pnpm run start` | Run the bots selected by `BOTS` |
+| `pnpm run format` | Format `src/` with the project Prettier style (`--write`, `--check`, `--dry-run`) |
 | `pnpm run ts:check` | TypeScript check |
 | `pnpm run lint:fix` | ESLint with fixes |
 | `pnpm run test` | Vitest unit tests |
+| `pnpm run test:format` | Formatter tests |
 | `pnpm run hooks:install` | Configure `.githooks/` |
 
 ## Docs

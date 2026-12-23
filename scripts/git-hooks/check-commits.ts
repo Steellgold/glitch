@@ -1,4 +1,4 @@
-import { validateCommitMessage } from "./commit-format.mjs";
+import { validateCommitMessage } from "../validate-commit-message.ts";
 import { execFileSync } from "node:child_process";
 
 let range = process.argv[2] ?? "HEAD~1..HEAD";

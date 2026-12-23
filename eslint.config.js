@@ -48,4 +48,45 @@ export default eslintConfig({}, {
 }, {
   files: ["src/bots/school/**/*.ts"],
   rules: restrictBots(["#glitch/*"], "Bot families must not import each other."),
+}, {
+  // Copied formatter tooling uses Prettier's loose AST types and Node's test runner:
+  files: ["scripts/format-style.ts"],
+  rules: {
+    "@typescript-eslint/no-unnecessary-condition": "off",
+    "@typescript-eslint/strict-boolean-expressions": "off",
+    "no-restricted-syntax": "off",
+  },
+}, {
+  files: ["scripts/format.ts"],
+  rules: {
+    "@typescript-eslint/no-unsafe-argument": "off",
+    "@typescript-eslint/no-unsafe-assignment": "off",
+    "@typescript-eslint/no-unsafe-member-access": "off",
+    "@typescript-eslint/no-unsafe-return": "off",
+    "@typescript-eslint/restrict-template-expressions": "off",
+    "@typescript-eslint/strict-boolean-expressions": "off",
+  },
+}, {
+  files: ["scripts/format.test.ts"],
+  rules: {
+    "@typescript-eslint/no-floating-promises": "off",
+    "@typescript-eslint/restrict-template-expressions": "off",
+  },
+}, {
+  // Prettier's project formatter owns layout; keep ESLint for logic and types:
+  files: ["src/**/*.ts"],
+  rules: {
+    "@stylistic/brace-style": "off",
+    "@stylistic/comma-dangle": "off",
+    "@stylistic/implicit-arrow-linebreak": "off",
+    "@stylistic/indent": "off",
+    "@stylistic/indent-binary-ops": "off",
+    "@stylistic/multiline-ternary": "off",
+    "@stylistic/nonblock-statement-body-position": "off",
+    "@stylistic/operator-linebreak": "off",
+    "@stylistic/quote-props": "off",
+    "@stylistic/quotes": "off",
+    "@stylistic/wrap-regex": "off",
+    "antfu/consistent-list-newline": "off",
+  },
 });

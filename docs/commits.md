@@ -43,8 +43,8 @@ refactor(config)!: prefix bot environment variables by family
 
 Stored in `.githooks/`, installed by `pnpm run hooks:install` or `pnpm install`.
 
-- `pre-commit`: ESLint on staged TypeScript and JavaScript files.
-- `commit-msg`: validates header format, type, scope and summary.
+- `pre-commit`: lint-staged formats staged `src/**/*.ts` files with `scripts/format.ts`, then runs ESLint on them.
+- `commit-msg`: validates the header with `scripts/validate-commit-message.ts`.
 - `pre-push`: TypeScript check and unit tests.
 
 CI validates commit messages with the same rules. Local bypass is possible with `--no-verify`, but CI still checks. English wording is reviewed manually.

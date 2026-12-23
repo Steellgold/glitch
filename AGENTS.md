@@ -12,7 +12,8 @@ Docs: [architecture](docs/architecture.md), [development](docs/development.md), 
 ## Commands
 
 - Setup: `pnpm install --frozen-lockfile` (also installs Git hooks inside a checkout).
-- After code changes: `pnpm run lint:fix`, then `pnpm run ts:check`, then `pnpm run test`.
+- After code changes: `pnpm run format --write`, `pnpm run lint`, `pnpm run ts:check`, `pnpm run test`, `pnpm run test:format`.
+- Prettier (`scripts/format.ts`) owns layout for `src/`; do not re-enable conflicting ESLint stylistic rules.
 - Dev: `pnpm run dev`; school: `pnpm run start:school`; Glitch: `pnpm run start:glitch`.
 - Tests are colocated `*.test.ts` files and must not call Discord, models or external APIs.
 
@@ -40,7 +41,7 @@ The project uses Effect 4 TS. Before writing Effect code, read `node_modules/eff
 ## Commits and CI
 
 - Follow [docs/commits.md](docs/commits.md): Conventional Commits, English, one type and scope per commit.
-- Hooks in `.githooks/`: `pre-commit` lints staged TS/JS, `commit-msg` validates the header, `pre-push` runs typecheck and tests.
+- Hooks in `.githooks/`: `pre-commit` formats and lints staged `src/**/*.ts` via lint-staged, `commit-msg` validates the header, `pre-push` runs typecheck and tests.
 - Never commit or push unless the user explicitly asks. Never bypass hooks unless the user approves.
 - CI runs commit validation, ESLint, typecheck and tests.
 

@@ -1,0 +1,4 @@
+# Local dependencies and data:
+node_modules/
+data/
+pnpm-lock.yaml

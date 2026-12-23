@@ -5,12 +5,20 @@
     "start:glitch": "node --no-deprecation --import @swc-node/register/esm-register ./src/bots/glitch/main.ts",
     "start:school": "node --no-deprecation --import @swc-node/register/esm-register ./src/bots/school/supervisor.ts",
     "dev": "nodemon -q -w ./src/ -e ts --exec node --no-deprecation --import @swc-node/register/esm-register ./src/launcher.ts",
+    "format": "node --experimental-strip-types scripts/format.ts",
+    "test:format": "node --experimental-strip-types --test scripts/format.test.ts",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "ts:check": "tsc --noEmit",
     "test": "vitest run",
     "hooks:install": "node scripts/git-hooks/install.mjs",
     "prepare": "node scripts/git-hooks/install.mjs"
+  },
+  "lint-staged": {
+    "src/**/*.ts": [
+      "pnpm format --write",
+      "pnpm exec eslint --max-warnings=0"
+    ]
   },
   "dependencies": {
     "@discordjs/voice": "0.19.2",
@@ -33,7 +41,9 @@
     "@types/node": "^26.6.6",
     "@typescript/native": "npm:typescript@^7.0.2",
     "eslint": "^10.14.0",
+    "lint-staged": "17.6.3",
     "nodemon": "^3.1.14",
+    "prettier": "3.10.2",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "5.1.2"
   }

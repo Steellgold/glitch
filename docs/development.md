@@ -23,13 +23,15 @@ pnpm install --frozen-lockfile
 | `pnpm run start` | Run the launcher |
 | `pnpm run start:glitch` | Run Glitch directly |
 | `pnpm run start:school` | Run the school supervisor directly |
+| `pnpm run format` | Format `src/` (`--write`, `--check` or `--dry-run`) |
+| `pnpm run test:format` | Formatter tests |
 | `pnpm run lint` | ESLint check |
 | `pnpm run lint:fix` | ESLint with fixes |
 | `pnpm run ts:check` | TypeScript check |
 | `pnpm run test` | Vitest unit tests |
 | `pnpm run hooks:install` | Install Git hooks from `.githooks/` |
 
-Run `pnpm run lint:fix`, `pnpm run ts:check` and `pnpm run test` after code changes.
+After code changes run `pnpm run format --write`, `pnpm run lint`, `pnpm run ts:check`, `pnpm run test` and `pnpm run test:format`. Prettier owns layout; conflicting ESLint stylistic rules are disabled in `eslint.config.js`.
 
 ## Environment variables
 

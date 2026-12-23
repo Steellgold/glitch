@@ -1,2 +1,2 @@
 #!/bin/sh
-exec node scripts/git-hooks/pre-commit.mjs
+exec pnpm exec lint-staged
