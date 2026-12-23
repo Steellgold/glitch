@@ -1,4 +1,4 @@
-import type { StatsSummaryRow } from "#glitch/integrations/stats.client";
+import type { StatsSummaryRow } from "#core/stats.client";
 import { renderStatsCharts } from "./stats-charts";
 import { describe, expect, it } from "vitest";
 

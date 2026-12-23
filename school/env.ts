@@ -7,10 +7,12 @@ export const npcEnv = {
   SCHOOL_NPC_TOKEN: Config.Redacted("SCHOOL_NPC_TOKEN"),
 };
 
-/** The Discord server of the school (the same as Glitch's), its AGENTS category and the one text channel where course threads are created */
+/** The Discord server of the school (the same as Glitch's), its AGENTS category and the class channel, where the course threads are created */
 export const GUILD_ID = "1095123126746099834";
 export const AGENTS_CATEGORY_ID = "1574094410830844105";
-export const COURSE_PARENT_CHANNEL_ID = "1571542249051783228";
+/** The only person who can confirm a /config change */
+export const OWNER_ID = "504392983244832780";
+export const COURSE_PARENT_CHANNEL_ID = "1585266254061633608";
 /** Categories whose existing voice channels may be drawn for a course: the AGENTS category */
 export const AUTHORIZED_VOICE_CATEGORIES: readonly string[] = [AGENTS_CATEGORY_ID];
 
@@ -27,9 +29,13 @@ export const schoolEnv = {
   // Folder of the alert sound files:
   SCHOOL_SOUNDS_DIR: Config.String("SCHOOL_SOUNDS_DIR").pipe(Config.withDefault("data/sounds")),
 
-  // AI: the Vercel AI Gateway (the school has its own model and budget):
+  // AI, tried in this order: Cloudflare Workers AI (the same two variables as Glitch, so the same account), then the Vercel AI Gateway:
+  CLOUDFLARE_ACCOUNT_ID: Config.String("CLOUDFLARE_ACCOUNT_ID").pipe(Config.option),
+  CLOUDFLARE_API_TOKEN: Config.Redacted("CLOUDFLARE_API_TOKEN").pipe(Config.option),
   AI_GATEWAY_API_KEY: Config.Redacted("AI_GATEWAY_API_KEY").pipe(Config.option),
   SCHOOL_AI_MODEL: Config.String("SCHOOL_AI_MODEL").pipe(Config.withDefault("deepseek/deepseek-v4-flash")),
+  // Statistics of the AI requests (read by the /stats command of the teacher):
+  SCHOOL_STATS_DB_PATH: Config.String("SCHOOL_STATS_DB_PATH").pipe(Config.withDefault("data/school-stats.sqlite")),
   // Debug: answer with canned text and never call a model:
   SCHOOL_DISABLE_AI: Config.Boolean("SCHOOL_DISABLE_AI").pipe(Config.withDefault(false)),
 

@@ -1,6 +1,8 @@
 import type { SchoolDbError } from "#school/integrations/school-db.client";
 import type { NpcTool, ToolServices } from "#school/sdk/npc";
 import type { JSONSchema7, LanguageModel } from "ai";
+import { CLOUDFLARE_MODELS } from "#core/cloudflare-models";
+import { AiStats } from "#core/stats.client";
 import { schoolEnv } from "#school/env";
 import { readConfig } from "#school/integrations/school-config";
 import { SchoolDb } from "#school/integrations/school-db.client";
@@ -16,6 +18,21 @@ export class SchoolAiBudgetError extends Schema.TaggedError<SchoolAiBudgetError>
 
 export type SchoolAiResult = { text: string; inputTokens: number; outputTokens: number };
 
+type GenerateInput = {
+  npcId: string;
+  instructions: string;
+  conversation: string;
+  tools?: readonly NpcTool[];
+  /** Longest reply the model may write (a few sentences by default) */
+  maxOutputTokens?: number;
+};
+type Failure = SchoolAiError | SchoolAiBudgetError | SchoolDbError;
+
+const DEFAULT_MAX_OUTPUT_TOKENS = 300;
+// Cautious estimate of characters per token, to check the neuron budget before a call:
+const CHARS_PER_TOKEN_ESTIMATE = 3;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 const today = (now: number) => new Date(now).toISOString().slice(0, 10);
 
 /** Keep the first JSON object of a model reply, which may be wrapped in a code fence or in prose */
@@ -25,21 +42,35 @@ export const extractJsonObject = (text: string) => {
   return start === -1 || end <= start ? text : text.slice(start, end + 1);
 };
 
-/** The school's own AI client: Vercel AI SDK, its own model, and a daily request budget per NPC and for the whole school */
+const ChatCompletion = Schema.Struct({
+  choices: Schema.Array(Schema.Struct({
+    message: Schema.Struct({
+      content: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      tool_calls: Schema.optionalKey(Schema.Array(Schema.Struct({ id: Schema.String, function: Schema.Struct({ name: Schema.String, arguments: Schema.String }) }))),
+    }),
+  })),
+  usage: Schema.optionalKey(Schema.Struct({ prompt_tokens: Schema.Number, completion_tokens: Schema.Number })),
+});
+
+/** The school's own AI client: Cloudflare Workers AI first (within a daily neuron budget), then the Vercel AI Gateway, with a daily request budget per NPC and for the whole school */
 export class SchoolAi extends Context.Service<SchoolAi, {
   /** Generate text, letting the model call the given tools (at most a few steps) */
-  readonly generate: (input: { npcId: string; instructions: string; conversation: string; tools?: readonly NpcTool[] }) => Effect.Effect<SchoolAiResult, SchoolAiError | SchoolAiBudgetError | SchoolDbError, ToolServices>;
+  readonly generate: (input: GenerateInput) => Effect.Effect<SchoolAiResult, Failure, ToolServices>;
   /** Generate one JSON object and decode it with a schema */
-  readonly generateJson: <S extends Schema.Constraint>(input: { npcId: string; instructions: string; conversation: string; schema: S }) => Effect.Effect<S["Type"], SchoolAiError | SchoolAiBudgetError | SchoolDbError, ToolServices>;
+  readonly generateJson: <S extends Schema.Constraint>(input: Omit<GenerateInput, "tools"> & { schema: S }) => Effect.Effect<S["Type"], Failure, ToolServices>;
 }>()("discord-agent/school/SchoolAi") {
   public static readonly layer = Layer.effect(SchoolAi, Effect.gen(function* () {
     const db = yield* SchoolDb;
+    const stats = yield* AiStats;
     const disabled = yield* schoolEnv.SCHOOL_DISABLE_AI;
     const modelId = yield* schoolEnv.SCHOOL_AI_MODEL;
     const gatewayKey = yield* schoolEnv.AI_GATEWAY_API_KEY;
+    const cloudflareAccount = yield* schoolEnv.CLOUDFLARE_ACCOUNT_ID;
+    const cloudflareToken = yield* schoolEnv.CLOUDFLARE_API_TOKEN;
 
-    // The Vercel AI Gateway (no model without its key, the calls then fail with a clear error):
-    const model: LanguageModel | undefined = Option.isSome(gatewayKey) ? createGateway({ apiKey: Redacted.value(gatewayKey.value) })(modelId) : undefined;
+    // The Vercel AI Gateway (used when Cloudflare is not configured, spent or failing):
+    const gatewayModel: LanguageModel | undefined = Option.isSome(gatewayKey) ? createGateway({ apiKey: Redacted.value(gatewayKey.value) })(modelId) : undefined;
+    const cloudflareReady = Option.isSome(cloudflareAccount) && Option.isSome(cloudflareToken);
 
     // Refuse the request when a daily budget is spent, otherwise count it before calling the model:
     const takeBudget = Effect.fn("SchoolAi.takeBudget")(function* (npcId: string) {
@@ -53,12 +84,110 @@ export class SchoolAi extends Context.Service<SchoolAi, {
       return day;
     });
 
-    const generate = Effect.fn("SchoolAi.generate")(function* (input: { npcId: string; instructions: string; conversation: string; tools?: readonly NpcTool[] }) {
-      if (disabled) return { text: "(IA désactivée)", inputTokens: 0, outputTokens: 0 } satisfies SchoolAiResult;
-      if (model === undefined) return yield* new SchoolAiError({ message: "AI_GATEWAY_API_KEY is not set: the school has no AI model", cause: new Error("no key") });
-      const day = yield* takeBudget(input.npcId);
+    // Save the outcome of one attempt (a statistics failure never breaks a reply):
+    const saveStats = (entry: { provider: string; sdk: string; model: string; startedAt: number } & ({ success: false; error: string } | { success: true; inputTokens: number; outputTokens: number; neurons: number | null })) => Effect.gen(function* () {
+      const latencyMs = (yield* Clock.currentTimeMillis) - entry.startedAt;
+      yield* stats.record({
+        createdAt: entry.startedAt,
+        provider: entry.provider,
+        sdk: entry.sdk,
+        model: entry.model,
+        latencyMs,
+        ...entry.success ? { success: true, inputTokens: entry.inputTokens, outputTokens: entry.outputTokens, neurons: entry.neurons, error: null } : { success: false, inputTokens: null, outputTokens: null, neurons: null, error: entry.error.slice(0, 200) },
+      });
+    }).pipe(Effect.catch((error) => Effect.logWarning(`Could not save the AI request statistics: ${error.message}`)));
 
-      // Let the model call the tools of the NPC, each run inside the application context:
+    // Cloudflare Workers AI: the first model that answers, the tools run in a few steps, the neurons counted from the token usage:
+    const viaCloudflare = Effect.fn("SchoolAi.cloudflare")(function* (input: GenerateInput) {
+      if (!cloudflareReady) return yield* new SchoolAiError({ message: "Cloudflare is not configured", cause: new Error("no keys") });
+      const { neuronsDaily } = yield* readConfig().pipe(Effect.provideService(SchoolDb, db));
+      const maxOutputTokens = input.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
+      const estimatedInputTokens = Math.ceil((input.instructions.length + input.conversation.length) / CHARS_PER_TOKEN_ESTIMATE);
+
+      // Tools of the NPC, each run inside the application context:
+      const context = yield* Effect.context<ToolServices>();
+      const tools = input.tools ?? [];
+      const toolDefinitions = tools.map((npcTool) => {
+        const document = Schema.toJsonSchemaDocument(npcTool.parameters);
+        const parameters = Object.keys(document.definitions).length > 0 ? { ...document.schema, $defs: document.definitions } : document.schema;
+        return { type: "function", function: { name: npcTool.name, description: npcTool.description, parameters } };
+      });
+
+      let lastError: SchoolAiError | undefined;
+      for (const model of CLOUDFLARE_MODELS) {
+        // Stop when the neurons of the day (counted by every school process in the statistics) would pass the cap:
+        const startedAt = yield* Clock.currentTimeMillis;
+        const spent = yield* stats.neuronsSince(startedAt - (startedAt % DAY_MS)).pipe(Effect.catch(() => Effect.succeed(0)));
+        const worstCase = estimatedInputTokens * model.neuronsPerInputToken + maxOutputTokens * model.neuronsPerOutputToken;
+        if (spent + worstCase > neuronsDaily) return yield* new SchoolAiBudgetError({ message: "The daily Cloudflare neuron budget of the school is reached" });
+
+        const messages: Record<string, unknown>[] = [{ role: "system", content: input.instructions }, { role: "user", content: input.conversation }];
+        let inputTokens = 0;
+        let outputTokens = 0;
+        const attempt = Effect.gen(function* () {
+          for (let step = 0; step < MAX_TOOL_STEPS; step += 1) {
+            const response = yield* Effect.tryPromise({
+              try: (signal) => fetch(`https://api.cloudflare.com/client/v4/accounts/${cloudflareAccount.value}/ai/v1/chat/completions`, {
+                method: "POST",
+                signal,
+                headers: { "Content-Type": "application/json", "Authorization": `Bearer ${Redacted.value(cloudflareToken.value)}` },
+                body: JSON.stringify({ model: model.id, max_tokens: maxOutputTokens, messages, ...toolDefinitions.length > 0 && step < MAX_TOOL_STEPS - 1 ? { tools: toolDefinitions } : {} }),
+              }),
+              catch: (cause) => new SchoolAiError({ message: "Cloudflare request failed", cause }),
+            });
+            if (!response.ok) return yield* new SchoolAiError({ message: `Cloudflare answered HTTP ${String(response.status)}`, cause: new Error(`HTTP ${String(response.status)}`) });
+            const completion = yield* Effect.tryPromise({ try: () => response.json(), catch: (cause) => new SchoolAiError({ message: "Cloudflare response unreadable", cause }) }).pipe(
+              Effect.flatMap(Schema.decodeUnknownEffect(ChatCompletion)),
+              Effect.mapError((cause) => cause instanceof SchoolAiError ? cause : new SchoolAiError({ message: "Cloudflare returned an unexpected response", cause })),
+            );
+            inputTokens += completion.usage?.prompt_tokens ?? 0;
+            outputTokens += completion.usage?.completion_tokens ?? 0;
+            const message = completion.choices[0]?.message;
+            const calls = message?.tool_calls ?? [];
+
+            // No tool call: this is the final reply:
+            if (calls.length === 0) {
+              const text = (message?.content ?? "").trim();
+              if (text === "") return yield* new SchoolAiError({ message: "Cloudflare returned an empty reply", cause: new Error("empty reply") });
+              return text;
+            }
+
+            // Run each requested tool and give the results back to the model:
+            messages.push({ role: "assistant", content: message?.content ?? null, tool_calls: calls.map((call) => ({ id: call.id, type: "function", function: call.function })) });
+            for (const call of calls) {
+              const npcTool = tools.find((candidate) => candidate.name === call.function.name);
+              const result = npcTool === undefined ? Effect.succeed(`Outil inconnu : ${call.function.name}`) : Effect.try({ try: () => JSON.parse(call.function.arguments) as unknown, catch: (cause) => cause }).pipe(
+                Effect.flatMap((args) => Schema.decodeUnknownEffect(npcTool.parameters)(args)),
+                Effect.flatMap((decoded) => npcTool.execute(decoded, { npcId: input.npcId })),
+                Effect.catch((error) => Effect.succeed(`Erreur de l'outil : ${error instanceof Error ? error.message : String(error)}`)),
+              ) as Effect.Effect<string, never, ToolServices>;
+              messages.push({ role: "tool", tool_call_id: call.id, content: yield* result.pipe(Effect.provideContext(context)) });
+            }
+          }
+          return yield* new SchoolAiError({ message: "Cloudflare used every tool step without a reply", cause: new Error("tool loop") });
+        }).pipe(Effect.timeoutOrElse({
+          duration: REQUEST_TIMEOUT,
+          orElse: () => Effect.fail(new SchoolAiError({ message: "Cloudflare request timed out", cause: new Error("timeout") })),
+        }));
+
+        const outcome = yield* Effect.result(attempt);
+        const neurons = inputTokens * model.neuronsPerInputToken + outputTokens * model.neuronsPerOutputToken;
+        if (outcome._tag === "Failure") {
+          lastError = outcome.failure;
+          yield* saveStats({ provider: "cloudflare", sdk: "fetch", model: model.id, startedAt, success: false, error: outcome.failure.message });
+          yield* Effect.logWarning(`Cloudflare model ${model.id} failed, trying the next one: ${outcome.failure.message}`);
+          continue;
+        }
+        yield* saveStats({ provider: "cloudflare", sdk: "fetch", model: model.id, startedAt, success: true, inputTokens, outputTokens, neurons });
+        return { text: outcome.success, inputTokens, outputTokens } satisfies SchoolAiResult;
+      }
+      return yield* lastError ?? new SchoolAiError({ message: "No Cloudflare model is available", cause: new Error("no model") });
+    });
+
+    // The Vercel AI Gateway, with the tools run by the AI SDK:
+    const viaGateway = Effect.fn("SchoolAi.gateway")(function* (input: GenerateInput) {
+      if (gatewayModel === undefined) return yield* new SchoolAiError({ message: "AI_GATEWAY_API_KEY is not set", cause: new Error("no key") });
+      const startedAt = yield* Clock.currentTimeMillis;
       const context = yield* Effect.context<ToolServices>();
       const run = Effect.runPromiseWith(context);
       const tools = Object.fromEntries((input.tools ?? []).map((npcTool) => {
@@ -74,9 +203,9 @@ export class SchoolAi extends Context.Service<SchoolAi, {
         })];
       }));
 
-      const result = yield* Effect.tryPromise({
+      const outcome = yield* Effect.result(Effect.tryPromise({
         try: (signal) => generateText({
-          model,
+          model: gatewayModel,
           abortSignal: signal,
           instructions: input.instructions,
           messages: [{ role: "user", content: input.conversation }],
@@ -86,16 +215,34 @@ export class SchoolAi extends Context.Service<SchoolAi, {
       }).pipe(Effect.timeoutOrElse({
         duration: REQUEST_TIMEOUT,
         orElse: () => Effect.fail(new SchoolAiError({ message: "School AI request timed out", cause: new Error("timeout") })),
-      }));
-
-      const inputTokens = result.usage.inputTokens ?? 0;
-      const outputTokens = result.usage.outputTokens ?? 0;
-      yield* db.run("UPDATE ai_usage_school SET input_tokens = input_tokens + ?, output_tokens = output_tokens + ? WHERE day = ? AND npc_id = ?", inputTokens, outputTokens, day, input.npcId);
-      return { text: result.text.trim(), inputTokens, outputTokens } satisfies SchoolAiResult;
+      })));
+      if (outcome._tag === "Failure") {
+        yield* saveStats({ provider: "gateway", sdk: "ai-sdk", model: modelId, startedAt, success: false, error: outcome.failure.message });
+        return yield* outcome.failure;
+      }
+      const inputTokens = outcome.success.usage.inputTokens ?? 0;
+      const outputTokens = outcome.success.usage.outputTokens ?? 0;
+      yield* saveStats({ provider: "gateway", sdk: "ai-sdk", model: modelId, startedAt, success: true, inputTokens, outputTokens, neurons: null });
+      return { text: outcome.success.text.trim(), inputTokens, outputTokens } satisfies SchoolAiResult;
     });
 
-    const generateJson = Effect.fn("SchoolAi.generateJson")(function* <S extends Schema.Constraint>(input: { npcId: string; instructions: string; conversation: string; schema: S }) {
-      const result = yield* generate({ ...input, instructions: `${input.instructions}\n\nRéponds uniquement avec un objet JSON valide, sans texte autour ni bloc de code.` });
+    const generate = Effect.fn("SchoolAi.generate")(function* (input: GenerateInput) {
+      if (disabled) return { text: "(IA désactivée)", inputTokens: 0, outputTokens: 0 } satisfies SchoolAiResult;
+      if (!cloudflareReady && gatewayModel === undefined) return yield* new SchoolAiError({ message: "Neither Cloudflare nor AI_GATEWAY_API_KEY is set: the school has no AI model", cause: new Error("no key") });
+      yield* takeBudget(input.npcId);
+
+      // Cloudflare first, then the gateway when Cloudflare is missing, spent or failing:
+      if (cloudflareReady) {
+        const cloudflare = yield* Effect.result(viaCloudflare(input));
+        if (cloudflare._tag === "Success") return cloudflare.success;
+        if (gatewayModel === undefined) return yield* cloudflare.failure;
+        yield* Effect.logWarning(`Cloudflare unavailable, using the AI Gateway: ${cloudflare.failure.message}`);
+      }
+      return yield* viaGateway(input);
+    });
+
+    const generateJson = Effect.fn("SchoolAi.generateJson")(function* <S extends Schema.Constraint>(input: Omit<GenerateInput, "tools"> & { schema: S }) {
+      const result = yield* generate({ ...input, maxOutputTokens: input.maxOutputTokens ?? 600, instructions: `${input.instructions}\n\nRéponds uniquement avec un objet JSON valide, sans texte autour ni bloc de code.` });
       return yield* (Schema.decodeUnknownEffect(Schema.fromJsonString(input.schema))(extractJsonObject(result.text)) as Effect.Effect<S["Type"], Schema.SchemaError>).pipe(
         Effect.mapError((cause) => new SchoolAiError({ message: "The model reply is not the expected JSON", cause })),
       );

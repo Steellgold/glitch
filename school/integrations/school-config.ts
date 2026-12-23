@@ -11,6 +11,7 @@ export const CONFIG_FIELDS = {
   alertShare: { kind: "number", label: "Part des alertes parmi ces événements (0-1)", default: 0.2, min: 0, max: 1, integer: false },
   aiDailyPerNpc: { kind: "number", label: "Requêtes IA par jour et par bot", default: 80, min: 1, max: 10_000, integer: true },
   aiDailyTotal: { kind: "number", label: "Requêtes IA par jour pour l'école", default: 600, min: 1, max: 100_000, integer: true },
+  neuronsDaily: { kind: "number", label: "Neurones Cloudflare par jour (0 = coupé)", default: 7000, min: 0, max: 10_000_000, integer: true },
   courseIntervalMinutes: { kind: "number", label: "Minutes entre deux cours (30 à 1440)", default: 180, min: 30, max: 1440, integer: true },
   courseJitterMinutes: { kind: "number", label: "Marge aléatoire en minutes (0 à 240)", default: 30, min: 0, max: 240, integer: true },
   courseStartHour: { kind: "number", label: "Heure d'ouverture (0 à 23)", default: 9, min: 0, max: 23, integer: true },
@@ -20,9 +21,10 @@ export const CONFIG_FIELDS = {
 
 export type ConfigKey = keyof typeof CONFIG_FIELDS;
 
-/** The two groups of the /config command, in the order of the modal inputs */
+/** The groups of the /config command, in the order of the modal inputs */
 export const CONFIG_GROUPS = {
-  comportement: ["agentTurnLimit", "interludeChance", "alertShare", "aiDailyPerNpc", "aiDailyTotal"],
+  comportement: ["agentTurnLimit", "interludeChance", "alertShare"],
+  ia: ["aiDailyPerNpc", "aiDailyTotal", "neuronsDaily"],
   planning: ["courseIntervalMinutes", "courseJitterMinutes", "courseStartHour", "courseEndHour", "timeZone"],
 } as const satisfies Record<string, readonly ConfigKey[]>;
 

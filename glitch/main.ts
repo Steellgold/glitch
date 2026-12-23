@@ -2,6 +2,7 @@ import { NodeRuntime } from "@effect/platform-node";
 import { DiscordClient, tryDiscord } from "#core/discord.client";
 import { DiscordTyping } from "#core/discord.helper-typing";
 import { loggerLayer } from "#core/logger";
+import { AiStats } from "#core/stats.client";
 import { Triggers } from "#core/trigger";
 import { env } from "#glitch/env";
 import { AiChat } from "#glitch/integrations/ai-chat.client";
@@ -9,7 +10,6 @@ import { AiModel } from "#glitch/integrations/ai-sdk.client";
 import { ExcludedChannels } from "#glitch/integrations/excluded-channels.client";
 import { OpenRouterSdk } from "#glitch/integrations/openrouter.client";
 import { OpenRouterQuota } from "#glitch/integrations/openrouter.helper-quota";
-import { AiStats } from "#glitch/integrations/stats.client";
 import { aiReplyTrigger } from "#glitch/triggers/ai-reply";
 import { cringeMeterCommandTrigger } from "#glitch/triggers/cringe-meter-command";
 import { discordPresenceTrigger } from "#glitch/triggers/discord-presence";
@@ -53,7 +53,7 @@ const clientsLayer = Layer.mergeAll(
   DiscordClient.layer,
   OpenRouterSdk.layer,
   OpenRouterQuota.layer,
-  AiStats.layer,
+  AiStats.layerAt(env.STATS_DB_PATH),
   ExcludedChannels.layer,
 );
 const aiLayer = AiChat.layer.pipe(Layer.provide(AiModel.layer));

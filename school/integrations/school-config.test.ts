@@ -27,8 +27,9 @@ describe("parseField", () => {
   });
 
   it("puts at most five inputs in a modal and covers every setting once", () => {
-    const grouped = [...CONFIG_GROUPS.comportement, ...CONFIG_GROUPS.planning];
+    const grouped = [...CONFIG_GROUPS.comportement, ...CONFIG_GROUPS.ia, ...CONFIG_GROUPS.planning];
     assert.isAtMost(CONFIG_GROUPS.comportement.length, 5);
+    assert.isAtMost(CONFIG_GROUPS.ia.length, 5);
     assert.isAtMost(CONFIG_GROUPS.planning.length, 5);
     assert.strictEqual(new Set(grouped).size, Object.keys(CONFIG_FIELDS).length);
   });

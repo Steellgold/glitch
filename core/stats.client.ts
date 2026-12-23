@@ -1,4 +1,4 @@
-import { env } from "#glitch/env";
+import type { Config } from "effect";
 import { Context, Effect, Layer, Schema } from "effect";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -151,7 +151,8 @@ export class AiStats extends Context.Service<AiStats, {
   /** Individual requests, newest first (all of them without a limit) */
   readonly requests: (query: { provider?: string | undefined; limit?: number | undefined }) => Effect.Effect<StatsRequestRow[], StatsError>;
 }>()("discord-agent/integrations/AiStats") {
-  public static readonly layer = Layer.effect(AiStats, Effect.gen(function* () {
-    return yield* makeAiStats(yield* env.STATS_DB_PATH);
+  /** The statistics database stored in the SQLite file whose path is read from the configuration */
+  public static readonly layerAt = (path: Config.Config<string>) => Layer.effect(AiStats, Effect.gen(function* () {
+    return yield* makeAiStats(yield* path);
   }));
 }

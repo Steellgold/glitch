@@ -1,5 +1,6 @@
 import { NodeRuntime } from "@effect/platform-node";
 import { loggerLayer } from "#core/logger";
+import { AiStats } from "#core/stats.client";
 import { courseLoop } from "#school/course/director";
 import { schoolEnv } from "#school/env";
 import { AgentCharter } from "#school/integrations/agent-charter";
@@ -10,7 +11,7 @@ import { VoiceTts } from "#school/voice/voice-tts";
 import { Cause, Config, Effect, Layer } from "effect";
 
 // The supervisor starts one process per school bot and runs the course director (it holds no Discord token itself):
-const dbLayer = SchoolDb.layer;
+const dbLayer = Layer.mergeAll(SchoolDb.layer, AiStats.layerAt(schoolEnv.SCHOOL_STATS_DB_PATH));
 const servicesLayer = Layer.mergeAll(
   AgentCharter.layer,
   SchoolAi.layer,

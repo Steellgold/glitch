@@ -2,6 +2,8 @@ import { NodeRuntime } from "@effect/platform-node";
 import { DiscordClient, tryDiscord } from "#core/discord.client";
 import { DiscordTyping } from "#core/discord.helper-typing";
 import { loggerLayer } from "#core/logger";
+import { makeStatsCommand } from "#core/stats-command";
+import { AiStats } from "#core/stats.client";
 import { trigger, Triggers } from "#core/trigger";
 import { npcEnv, schoolEnv } from "#school/env";
 import { AgentCharter } from "#school/integrations/agent-charter";
@@ -31,7 +33,10 @@ const main = Effect.gen(function* () {
   yield* messagesTrigger;
   yield* spontaneousTrigger;
   yield* ordersTrigger;
-  if (npc.kind === "teacher") yield* commandsTrigger;
+  if (npc.kind === "teacher") {
+    yield* commandsTrigger;
+    yield* makeStatsCommand({ providers: ["cloudflare", "gateway"], fileNamePrefix: "ecole" });
+  }
 
   // Tell the supervisor when connected, and let the teacher check the course channel (nothing is written):
   yield* trigger.discordEvent({
@@ -57,13 +62,15 @@ const main = Effect.gen(function* () {
 });
 
 // Build the clients first so they are released last, after the running tasks finish:
+const discordLayer = DiscordClient.layerWith([GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates]);
 const clientsLayer = Layer.mergeAll(
-  DiscordClient.layerWith([GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates]),
+  discordLayer,
   SchoolDb.layer,
+  AiStats.layerAt(schoolEnv.SCHOOL_STATS_DB_PATH),
   ChannelActivity.layer,
   CurrentNpc.layer,
   VoiceTts.layer,
-  VoicePlayer.layer,
+  VoicePlayer.layer.pipe(Layer.provide(discordLayer)),
 );
 const servicesLayer = Layer.mergeAll(DiscordTyping.layer, AgentCharter.layer, SchoolAi.layer).pipe(Layer.provideMerge(clientsLayer));
 const appLayer = Triggers.layer.pipe(Layer.provideMerge(servicesLayer));
