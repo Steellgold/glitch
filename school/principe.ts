@@ -1,6 +1,6 @@
 import { ContainerBuilder, SeparatorBuilder, TextDisplayBuilder } from "discord.js";
 
-// One card per topic: a title and a few short lines (Components V2, so each card is a styled block):
+// The topics of the card: a title and a few short lines:
 const SECTIONS = [
   {
     title: "Le principe",
@@ -51,9 +51,12 @@ const SECTIONS = [
   },
 ] as const;
 
-/** The cards of the /principe command, 3 components each */
-export const principeCards = () => SECTIONS.map((section) => new ContainerBuilder().addTextDisplayComponents(
-  new TextDisplayBuilder().setContent(`## ${section.title}`),
-).addSeparatorComponents(new SeparatorBuilder()).addTextDisplayComponents(
-  new TextDisplayBuilder().setContent(section.lines.join("\n\n")),
-));
+/** The /principe card: one container, each topic a title and its lines, a separator between two topics */
+export const principeCard = () => {
+  const card = new ContainerBuilder();
+  for (const [index, section] of SECTIONS.entries()) {
+    if (index > 0) card.addSeparatorComponents(new SeparatorBuilder());
+    card.addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${section.title}\n${section.lines.join("\n\n")}`));
+  }
+  return card;
+};

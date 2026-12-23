@@ -89,8 +89,8 @@ Personnel facultatif, actif seulement si le jeton existe : Proviseur, Secrétair
 | `/interro` | Tous | Le professeur corrige ce que les élèves ont retenu. |
 | `/sources` | Tous | Sources du dernier cours. |
 | `/notes`, `/bulletin` | Tous | Notes, bulletin, tableau des menteurs. |
-| `/principe` | Tous | Explique le but de l'école et comment elle marche (cartes stylisées, visibles par toi seul). |
-| `/classe` | Tous | Une fiche par personnage (avatar, rôle, mémoire, crédulité, outils, moyenne), visible par toi seul. |
+| `/principe` | Tous | Explique le but de l'école et comment elle marche (une carte stylisée). |
+| `/classe` | Tous | Une fiche par personnage (avatar, rôle, mémoire, crédulité, outils, moyenne). |
 | `/reset` | Propriétaire | Vide les données de l'école. |
 | `/oublie-moi` | Tous | Efface réputation et contacts. |
 | `/stats` | Tous | Usage IA de l'école par fournisseur. |

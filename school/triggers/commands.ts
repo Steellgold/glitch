@@ -9,9 +9,9 @@ import { SchoolAi } from "#school/integrations/school-ai.client";
 import { CONFIG_FIELDS, CONFIG_GROUPS, parseField, planningError, readConfig, writeConfig } from "#school/integrations/school-config";
 import { RESETTABLE_TABLES, SchoolDb } from "#school/integrations/school-db.client";
 import { ALL_NPCS, schoolTeacher as teacher } from "#school/npcs/registry";
-import { principeCards } from "#school/principe";
+import { principeCard } from "#school/principe";
 import { DEFAULT_MEMORY } from "#school/runtime/chat";
-import { ContainerBuilder, LabelBuilder, ModalBuilder, PermissionFlagsBits, SectionBuilder, SlashCommandBuilder, TextDisplayBuilder, TextInputBuilder, TextInputStyle, ThumbnailBuilder } from "discord.js";
+import { ContainerBuilder, LabelBuilder, ModalBuilder, PermissionFlagsBits, SectionBuilder, SeparatorBuilder, SlashCommandBuilder, TextDisplayBuilder, TextInputBuilder, TextInputStyle, ThumbnailBuilder } from "discord.js";
 import { Effect, Schema } from "effect";
 
 const students = ALL_NPCS.filter((npc) => npc.kind === "student");
@@ -40,8 +40,6 @@ const commandDefinitions = [
 ].map((command) => command.toJSON());
 
 const ROLE_LABELS = { teacher: "Professeur", student: "Élève", staff: "Personnel" } as const;
-// A message holds at most 40 components and a card takes 4, so the cards leave in batches:
-const CARDS_PER_MESSAGE = 8;
 
 const Judgement = Schema.Struct({ verdict: Schema.Literals(["correct", "partiel", "faux"]), comment: Schema.String });
 
@@ -137,34 +135,39 @@ export const commandsTrigger = Effect.gen(function* () {
       }
 
       // Explain the school (a few styled cards):
-      if (interaction.commandName === "principe") return yield* tryDiscord(() => interaction.reply({ components: principeCards(), flags: ["IsComponentsV2", "Ephemeral"] }));
+      if (interaction.commandName === "principe") return yield* tryDiscord(() => interaction.reply({ components: [principeCard()], flags: ["IsComponentsV2"] }));
 
       // Show one card per character (Components V2: text on the left, the avatar of the bot on the right):
       if (interaction.commandName === "classe") {
-        yield* tryDiscord(() => interaction.deferReply({ flags: "Ephemeral" }));
-        const cards: ContainerBuilder[] = [];
-        for (const npc of ALL_NPCS) {
-          const lines = [
-            `### ${npc.displayName}`,
-            `${ROLE_LABELS[npc.kind]} · mémoire : ${String(npc.memory ?? DEFAULT_MEMORY)} messages · crédulité : ${String(Math.round(npc.credulity * 100))} %`,
-            `Remarques spontanées : ${String(Math.round(npc.spontaneousRate * 100))} % toutes les ${String(npc.cooldownMinutes)} min minimum`,
-            `Outils : ${npc.tools.length === 0 ? "aucun" : npc.tools.map((tool) => tool.name).join(", ")}`,
-          ];
-          if (npc.kind === "student") {
-            const average = yield* studentAverage(npc.id);
-            const notes = yield* db.get<{ total: number }>("SELECT COUNT(*) AS total FROM knowledge WHERE npc_id = ?", npc.id);
-            lines.push(`Moyenne : ${average === null ? "non noté" : `${String(average)}/20`} · ${String(notes?.total ?? 0)} notes au cahier`);
+        yield* tryDiscord(() => interaction.deferReply());
+        // One card per message (a message holds at most 40 components, so the staff goes in a second one), a separator between two characters:
+        const groups = [ALL_NPCS.filter((npc) => npc.kind !== "staff"), ALL_NPCS.filter((npc) => npc.kind === "staff")];
+        const cards = groups.map(() => new ContainerBuilder());
+        for (const [index, group] of groups.entries()) {
+          for (const npc of group) {
+            const lines = [
+              `### ${npc.displayName}`,
+              `${ROLE_LABELS[npc.kind]} · mémoire : ${String(npc.memory ?? DEFAULT_MEMORY)} messages · crédulité : ${String(Math.round(npc.credulity * 100))} %`,
+              `Remarques spontanées : ${String(Math.round(npc.spontaneousRate * 100))} % toutes les ${String(npc.cooldownMinutes)} min minimum`,
+              `Outils : ${npc.tools.length === 0 ? "aucun" : npc.tools.map((tool) => tool.name).join(", ")}`,
+            ];
+            if (npc.kind === "student") {
+              const average = yield* studentAverage(npc.id);
+              const notes = yield* db.get<{ total: number }>("SELECT COUNT(*) AS total FROM knowledge WHERE npc_id = ?", npc.id);
+              lines.push(`Moyenne : ${average === null ? "non noté" : `${String(average)}/20`} · ${String(notes?.total ?? 0)} notes au cahier`);
+            }
+            const text = new TextDisplayBuilder().setContent(lines.join("\n"));
+            const avatar = npc.discordId === undefined ? undefined : yield* tryDiscord(() => interaction.client.users.fetch(npc.discordId!)).pipe(Effect.map((user) => user.displayAvatarURL({ size: 256 })), Effect.option);
+            const card = cards[index];
+            if (card === undefined) continue;
+            if (card.components.length > 0) card.addSeparatorComponents(new SeparatorBuilder());
+            if (avatar === undefined || avatar._tag === "None") card.addTextDisplayComponents(text);
+            else card.addSectionComponents(new SectionBuilder().addTextDisplayComponents(text).setThumbnailAccessory(new ThumbnailBuilder().setURL(avatar.value)));
           }
-          const text = new TextDisplayBuilder().setContent(lines.join("\n"));
-          const avatar = npc.discordId === undefined ? undefined : yield* tryDiscord(() => interaction.client.users.fetch(npc.discordId!)).pipe(Effect.map((user) => user.displayAvatarURL({ size: 256 })), Effect.option);
-          const card = new ContainerBuilder();
-          cards.push(avatar === undefined || avatar._tag === "None" ? card.addTextDisplayComponents(text) : card.addSectionComponents(new SectionBuilder().addTextDisplayComponents(text).setThumbnailAccessory(new ThumbnailBuilder().setURL(avatar.value))));
         }
-        for (let start = 0; start < cards.length; start += CARDS_PER_MESSAGE) {
-          const components = cards.slice(start, start + CARDS_PER_MESSAGE);
-          const flags = ["IsComponentsV2", "Ephemeral"] as const;
-          yield* tryDiscord(() => start === 0 ? interaction.editReply({ components, flags: ["IsComponentsV2"] }) : interaction.followUp({ components, flags }));
-        }
+        const [first, ...others] = cards;
+        yield* tryDiscord(() => interaction.editReply({ components: [first!], flags: ["IsComponentsV2"] }));
+        for (const card of others) yield* tryDiscord(() => interaction.followUp({ components: [card], flags: ["IsComponentsV2"] }));
         return;
       }
 
