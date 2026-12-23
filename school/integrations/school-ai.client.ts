@@ -6,7 +6,7 @@ import { schoolEnv } from "#school/env";
 import { readConfig } from "#school/integrations/school-config";
 import { SchoolDb } from "#school/integrations/school-db.client";
 import { findNpc } from "#school/npcs/registry";
-import { createGateway, generateText, jsonSchema, Output, stepCountIs, tool } from "ai";
+import { createGateway, generateText, jsonSchema, NoObjectGeneratedError, Output, stepCountIs, tool } from "ai";
 import { Clock, Context, Effect, Layer, Option, Redacted, Schema } from "effect";
 
 const REQUEST_TIMEOUT = "60 seconds";
@@ -288,8 +288,18 @@ export class SchoolAi extends Context.Service<SchoolAi, {
         })));
         if (outcome._tag === "Failure") {
           yield* saveStats({ provider: "gateway", sdk: "ai-sdk", model: modelId, startedAt, success: false, error: outcome.failure.message });
-          yield* Effect.logWarning(`Structured output failed: ${String(outcome.failure.cause).slice(0, 500)}`);
-          return yield* outcome.failure;
+          const cause = outcome.failure.cause;
+          if (!NoObjectGeneratedError.isInstance(cause)) {
+            yield* Effect.logWarning(`Structured output failed: ${String(cause).slice(0, 500)}`);
+            return yield* outcome.failure;
+          }
+          // The model answered but the SDK could not parse it (a code fence, a text around, a cut reply): try to read the JSON out of the raw text:
+          const raw = cause.text ?? "";
+          yield* Effect.logWarning(`Structured output not parsed (finish: ${String(cause.finishReason)}, ${String(raw.length)} characters): start ${JSON.stringify(raw.slice(0, 200))} end ${JSON.stringify(raw.slice(-200))}`);
+          return yield* (Schema.decodeUnknownEffect(Schema.fromJsonString(input.schema))(extractJsonObject(raw)) as Effect.Effect<S["Type"], Schema.SchemaError>).pipe(
+            Effect.tapError((error) => Effect.logWarning(`Raw reply refused by the schema: ${error.message.slice(0, 500)}`)),
+            Effect.mapError((error) => new SchoolAiError({ message: "The model reply does not match the schema", cause: error })),
+          );
         }
         yield* saveStats({ provider: "gateway", sdk: "ai-sdk", model: modelId, startedAt, success: true, inputTokens: outcome.success.usage.inputTokens ?? 0, outputTokens: outcome.success.usage.outputTokens ?? 0, neurons: null });
         return yield* (Schema.decodeUnknownEffect(input.schema)(outcome.success.output) as Effect.Effect<S["Type"], Schema.SchemaError>).pipe(

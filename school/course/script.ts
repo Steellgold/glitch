@@ -101,5 +101,5 @@ Format de la réponse : un seul objet JSON, avec exactement ces clés (« studen
     { "studentId": "id d'un autre élève", "question": "…", "teacherAnswer": "…", "referenceAnswer": "…" }
   ]
 }`;
-  return yield* ai.generateJson({ npcId: input.teacher.id, instructions, conversation: sourcesText, maxOutputTokens: 3000, gatewayOnly: true, schema: CourseScript });
+  return yield* ai.generateJson({ npcId: input.teacher.id, instructions, conversation: sourcesText, maxOutputTokens: 6000, gatewayOnly: true, schema: CourseScript });
 });
