@@ -1,3 +1,4 @@
+import type { StatsTheme } from "#core/stats-charts";
 import type { StatsPeriod } from "#core/stats.client";
 import { tryDiscord } from "#core/discord.client";
 import { renderStatsCharts } from "#core/stats-charts";
@@ -48,7 +49,7 @@ const readRows = Effect.fn("readStatsRows")(function* (periodOption: string, pro
 });
 
 /** The /stats command: AI usage per provider as an image with CSV and JSON exports (the file name starts with the bot name) */
-export const makeStatsCommand = (options: { providers: readonly string[]; fileNamePrefix: string }) => Effect.all([
+export const makeStatsCommand = (options: { providers: readonly string[]; fileNamePrefix: string; theme?: StatsTheme }) => Effect.all([
   // Register the command when Discord is ready (a create call keeps the other commands of the application untouched):
   trigger.discordEvent({
     eventName: "clientReady",
@@ -96,7 +97,7 @@ export const makeStatsCommand = (options: { providers: readonly string[]; fileNa
       // Draw the dashboard image (key numbers, providers, days, tokens):
       const now = yield* Clock.currentTimeMillis;
       const dashboard = yield* Effect.try({
-        try: () => renderStatsCharts(summaryRows, dailyRows, now),
+        try: () => renderStatsCharts(summaryRows, dailyRows, now, options.theme),
         catch: (cause) => new StatsError({ message: "Stats charts failed to render", cause }),
       });
       const dashboardFile = new AttachmentBuilder(dashboard, { name: "stats.png" });

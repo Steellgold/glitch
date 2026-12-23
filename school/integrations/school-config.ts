@@ -15,7 +15,7 @@ export const CONFIG_FIELDS = {
   courseIntervalMinutes: { kind: "number", label: "Minutes entre deux cours (30 à 1440)", default: 180, min: 30, max: 1440, integer: true },
   courseJitterMinutes: { kind: "number", label: "Marge aléatoire en minutes (0 à 240)", default: 30, min: 0, max: 240, integer: true },
   courseStartHour: { kind: "number", label: "Heure d'ouverture (0 à 23)", default: 9, min: 0, max: 23, integer: true },
-  courseEndHour: { kind: "number", label: "Heure de fermeture (1 à 24)", default: 23, min: 1, max: 24, integer: true },
+  courseEndHour: { kind: "number", label: "Heure de fermeture (1 à 24)", default: 17, min: 1, max: 24, integer: true },
   timeZone: { kind: "timezone", label: "Fuseau horaire (ex : Europe/Paris)", default: "Europe/Paris" },
 } as const satisfies Record<string, NumberField | TextField>;
 

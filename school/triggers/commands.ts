@@ -9,6 +9,7 @@ import { SchoolAi } from "#school/integrations/school-ai.client";
 import { CONFIG_FIELDS, CONFIG_GROUPS, parseField, planningError, readConfig, writeConfig } from "#school/integrations/school-config";
 import { RESETTABLE_TABLES, SchoolDb } from "#school/integrations/school-db.client";
 import { ALL_NPCS, schoolTeacher as teacher } from "#school/npcs/registry";
+import { principeCards } from "#school/principe";
 import { DEFAULT_MEMORY } from "#school/runtime/chat";
 import { ContainerBuilder, LabelBuilder, ModalBuilder, PermissionFlagsBits, SectionBuilder, SlashCommandBuilder, TextDisplayBuilder, TextInputBuilder, TextInputStyle, ThumbnailBuilder } from "discord.js";
 import { Effect, Schema } from "effect";
@@ -33,6 +34,7 @@ const commandDefinitions = [
   new SlashCommandBuilder().setName("notes").setDescription("Les notes des élèves").addStringOption(studentOption),
   new SlashCommandBuilder().setName("bulletin").setDescription("Le bulletin de l'école et le tableau des menteurs"),
   new SlashCommandBuilder().setName("classe").setDescription("La fiche de chaque élève et membre du personnel : rôle, mémoire, outils, notes"),
+  new SlashCommandBuilder().setName("principe").setDescription("À quoi sert l'école, ce que font les bots et comment ça marche"),
   new SlashCommandBuilder().setName("reset").setDescription("Efface les données de l'école (propriétaire uniquement)"),
   new SlashCommandBuilder().setName("oublie-moi").setDescription("Efface ce que l'école sait de toi (réputation et contacts)"),
 ].map((command) => command.toJSON());
@@ -133,6 +135,9 @@ export const commandsTrigger = Effect.gen(function* () {
         const sources = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Schema.Struct({ title: Schema.String, url: Schema.String, accessedAt: Schema.String }))))(last.sources_json);
         return yield* reply(interaction, `**Sources du dernier cours (${last.topic_slug})**\n${sources.map((source) => `- ${source.title} : ${source.url} (consulté le ${source.accessedAt.slice(0, 10)})`).join("\n")}`);
       }
+
+      // Explain the school (a few styled cards):
+      if (interaction.commandName === "principe") return yield* tryDiscord(() => interaction.reply({ components: principeCards(), flags: ["IsComponentsV2", "Ephemeral"] }));
 
       // Show one card per character (Components V2: text on the left, the avatar of the bot on the right):
       if (interaction.commandName === "classe") {

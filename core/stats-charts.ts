@@ -8,18 +8,16 @@ const FONT = "sans-serif";
 const DAYS_SHOWN = 14;
 const DAY_MS = 86_400_000;
 
-const COLORS = {
-  background: "#1e1f22",
-  card: "#2b2d31",
-  text: "#f2f3f5",
-  muted: "#949ba4",
-  grid: "#3f4147",
-  accent: "#5865f2",
-  highlight: "#fee75c",
-  good: "#57f287",
-  bad: "#ed4245",
+const THEMES = {
+  // Discord dark:
+  default: { background: "#1e1f22", card: "#2b2d31", text: "#f2f3f5", muted: "#949ba4", grid: "#3f4147", accent: "#5865f2", highlight: "#fee75c", good: "#57f287", bad: "#ed4245" },
+  // The look of the teacher's slides: a wooden frame, a green blackboard and chalk:
+  school: { background: "#6b4a2b", card: "#1f3d2e", text: "#f3efe0", muted: "#b9c9bd", grid: "#3b5a48", accent: "#8fd19e", highlight: "#f2d45c", good: "#a6e3b4", bad: "#e8806f" },
 };
-const PROVIDER_COLORS: Record<string, string> = { openrouter: "#5865f2", bazaarlink: "#00b0f4", cloudflare: "#f0b232" };
+export type StatsTheme = keyof typeof THEMES;
+// The palette of the chart being drawn (drawing is synchronous, so setting it at the start of each render is safe):
+let COLORS: (typeof THEMES)[StatsTheme] = THEMES.default;
+const PROVIDER_COLORS: Record<string, string> = { openrouter: "#5865f2", bazaarlink: "#00b0f4", cloudflare: "#f0b232", gateway: "#f3efe0" };
 const providerColor = (provider: string) => PROVIDER_COLORS[provider] ?? COLORS.muted;
 
 /** Format an integer the French way, with plain spaces (the narrow no-break space is missing from many fonts) */
@@ -96,7 +94,8 @@ const drawBar = (ctx: SKRSContext2D, x: number, y: number, width: number, height
 };
 
 /** Render the /stats dashboard as one PNG: key numbers, requests per provider, requests per day and token share */
-export const renderStatsCharts = (summaryRows: StatsSummaryRow[], dailyRows: StatsSummaryRow[], now: number) => {
+export const renderStatsCharts = (summaryRows: StatsSummaryRow[], dailyRows: StatsSummaryRow[], now: number, theme: StatsTheme = "default") => {
+  COLORS = THEMES[theme];
   const providers = totalsByProvider(summaryRows);
   const requests = providers.reduce((sum, item) => sum + item.requests, 0);
   const failures = providers.reduce((sum, item) => sum + item.failures, 0);

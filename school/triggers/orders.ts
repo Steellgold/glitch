@@ -153,6 +153,8 @@ export const ordersTrigger = Effect.gen(function* () {
 
   yield* trigger.processMessage({
     handler: (raw) => Effect.gen(function* () {
+      // The login signal is handled at startup, not an order:
+      if (typeof raw === "object" && raw !== null && "type" in raw && raw.type === "go") return;
       const order = yield* Schema.decodeUnknownEffect(Order)(raw);
       const outcome = yield* execute(order).pipe(
         Effect.map((data) => ({ ok: true, ...data === undefined ? {} : { data } })),

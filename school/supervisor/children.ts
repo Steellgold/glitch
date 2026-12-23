@@ -42,11 +42,17 @@ export class Children extends Context.Service<Children, {
       const environment = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.endsWith("_BOT_TOKEN")));
       const child = fork(entry, [], { env: { ...environment, SCHOOL_NPC_ID: npcId, SCHOOL_NPC_TOKEN: token }, execArgv: ["--import", "@swc-node/register/esm-register"] });
       processes.set(npcId, child);
+      // The process loads its code at once but waits for this signal to log in (the others wait for the main bot):
+      if (npcId === mainId || readyIds.has(mainId)) child.send({ type: "go" });
 
       child.on("message", (raw) => {
         const event = Schema.decodeUnknownSync(NpcEvent)(raw);
         if (event.type === "ready") readyIds.add(event.npcId);
-        if (event.type === "ready" && event.npcId === mainId) for (const npc of others()) start(npc.id, process.env[npc.tokenEnv] ?? "");
+        if (event.type === "ready" && event.npcId === mainId) for (const npc of others()) {
+          const loaded = processes.get(npc.id);
+          if (loaded === undefined) start(npc.id, process.env[npc.tokenEnv] ?? "");
+          else loaded.send({ type: "go" });
+        }
         if (event.type === "requestCourse") Queue.offerUnsafe(courseRequests, undefined);
         if (event.type === "reply") {
           const waiting = pending.get(event.id);
@@ -76,10 +82,14 @@ export class Children extends Context.Service<Children, {
       });
     };
 
-    // Start the teacher only (the others follow once it is ready), and stop everything when the supervisor stops:
+    // Start every process (the others log in once the teacher is ready), and stop everything when the supervisor stops:
     const mainToken = process.env[schoolTeacher.tokenEnv] ?? "";
     if (mainToken === "") process.stderr.write(`[school] ${schoolTeacher.tokenEnv} is not set: the main bot cannot start, so no school bot will run\n`);
-    else start(mainId, mainToken);
+    else {
+      start(mainId, mainToken);
+      // Load the other bots now, so they log in as soon as the main bot is ready:
+      for (const npc of others()) start(npc.id, process.env[npc.tokenEnv] ?? "");
+    }
     yield* Effect.addFinalizer(() => Effect.sync(() => {
       stopping = true;
       for (const child of processes.values()) child.kill("SIGTERM");

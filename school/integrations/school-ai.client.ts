@@ -29,7 +29,9 @@ type GenerateInput = {
 };
 type Failure = SchoolAiError | SchoolAiBudgetError | SchoolDbError;
 
-const DEFAULT_MAX_OUTPUT_TOKENS = 300;
+// The two Cloudflare models that write decent French, the best first (the 3B and micro models of the list make too many mistakes, the gateway takes over instead):
+const SCHOOL_MODELS = [...CLOUDFLARE_MODELS.filter((model) => model.id.includes("gemma")), ...CLOUDFLARE_MODELS.filter((model) => model.id.includes("glm"))];
+const DEFAULT_MAX_OUTPUT_TOKENS = 500;
 // Cautious estimate of characters per token, to check the neuron budget before a call:
 const CHARS_PER_TOKEN_ESTIMATE = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -121,7 +123,7 @@ export class SchoolAi extends Context.Service<SchoolAi, {
       });
 
       let lastError: SchoolAiError | undefined;
-      for (const model of CLOUDFLARE_MODELS) {
+      for (const model of SCHOOL_MODELS) {
         // Stop when the neurons of the day (counted by every school process in the statistics) would pass the cap:
         const startedAt = yield* Clock.currentTimeMillis;
         const spent = yield* stats.neuronsSince(startedAt - (startedAt % DAY_MS)).pipe(Effect.catch(() => Effect.succeed(0)));

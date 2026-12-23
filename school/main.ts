@@ -35,7 +35,7 @@ const main = Effect.gen(function* () {
   yield* ordersTrigger;
   if (npc.kind === "teacher") {
     yield* commandsTrigger;
-    yield* makeStatsCommand({ providers: ["cloudflare", "gateway"], fileNamePrefix: "ecole" });
+    yield* makeStatsCommand({ providers: ["cloudflare", "gateway"], fileNamePrefix: "ecole", theme: "school" });
   }
 
   // Show a custom status in the member list, and change it every half hour:
@@ -61,6 +61,13 @@ const main = Effect.gen(function* () {
       );
     }),
   });
+
+  // Wait for the supervisor's signal before logging in (the code is loaded by now, so the login is quick):
+  yield* Effect.promise(() => new Promise<void>((resolve) => {
+    process.on("message", (raw) => {
+      if (typeof raw === "object" && raw !== null && "type" in raw && raw.type === "go") resolve();
+    });
+  }));
 
   // Connect to Discord:
   const token = yield* npcEnv.SCHOOL_NPC_TOKEN;

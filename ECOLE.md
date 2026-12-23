@@ -14,7 +14,7 @@ L'École est un groupe de bots Discord qui jouent une école : un professeur, ci
 ## Processus
 
 1. `BOTS` lance le superviseur (`school/supervisor.ts`). Il ouvre la base, charge environ 110 sujets de cours et démarre **d'abord le professeur** (bot principal). Les autres personnages démarrent quand le professeur est prêt. Si le professeur s'arrête, tous les autres sont arrêtés et ne repartent que quand il est de nouveau prêt. Sans jeton de professeur, rien ne démarre.
-2. Un cours a lieu selon le planning (`/config planning`, par défaut toutes les 3 h environ, de 9 h à 23 h, heure de Paris), ou tout de suite avec `/cours`.
+2. Un cours a lieu selon le planning (`/config planning`, par défaut toutes les 3 h environ, de 9 h à 17 h, heure de Paris), ou tout de suite avec `/cours`.
 3. **10 minutes avant** : le script du cours est écrit par l'IA à partir de sources Wikipédia, les diapositives sont dessinées localement et les voix sont synthétisées avec Piper.
 4. **5 minutes avant** : annonce dans le salon de classe (sans mention), avec le lieu du rendez-vous. Le professeur rejoint le salon vocal et en règle le statut sur `Cours : <sujet>`. Des élèves sérieux arrivent en avance et discutent avec lui.
 5. **Le cours** : un fil `Session du <date> : <sujet>` est créé dans le salon de classe. 8 tours de parole avec diapositives et voix. Des retardataires arrivent après l'introduction et le professeur les reprend. Une visite d'un membre du personnel ou une alerte (incendie, séisme, intrusion...) peut survenir (70 % des cours).
@@ -89,6 +89,7 @@ Personnel facultatif, actif seulement si le jeton existe : Proviseur, Secrétair
 | `/interro` | Tous | Le professeur corrige ce que les élèves ont retenu. |
 | `/sources` | Tous | Sources du dernier cours. |
 | `/notes`, `/bulletin` | Tous | Notes, bulletin, tableau des menteurs. |
+| `/principe` | Tous | Explique le but de l'école et comment elle marche (cartes stylisées, visibles par toi seul). |
 | `/classe` | Tous | Une fiche par personnage (avatar, rôle, mémoire, crédulité, outils, moyenne), visible par toi seul. |
 | `/reset` | Propriétaire | Vide les données de l'école. |
 | `/oublie-moi` | Tous | Efface réputation et contacts. |
@@ -135,3 +136,5 @@ Message Content (intent) sur chaque bot ; voir le salon, écrire, lire l'histori
 ## Statuts
 
 Chaque personnage affiche un statut personnalisé dans la liste des membres, tiré au hasard dans son champ `statuses` (`school/npcs/personalities.ts`) au démarrage puis toutes les 30 minutes. Le technicien n'en a pas.
+
+Sur Cloudflare, l'école n'utilise que `gemma-4-26b` puis `glm-4.7-flash` (les petits modèles de la liste de Glitch écrivent trop mal en français), puis la passerelle Vercel. `/stats` de l'école reprend le style des diapositives (tableau vert, cadre en bois).
