@@ -17,9 +17,14 @@ export const recentHistory = Effect.fn("recentHistory")(function* (channel: Mess
     Effect.catch(() => Effect.succeed(undefined)),
   );
   if (messages === undefined) return "";
+  // Say who each message answers, so the NPC does not mix up the people talking to the same bot:
+  const nameOf = (message: Message) => message.member?.displayName ?? message.author.globalName ?? message.author.username;
   return [...messages.values()]
     .sort((a, b) => a.createdTimestamp - b.createdTimestamp)
-    .map((message) => `${message.member?.displayName ?? message.author.globalName ?? message.author.username} : ${message.content.slice(0, 300)}`)
+    .map((message) => {
+      const target = message.reference?.messageId === undefined ? undefined : messages.get(message.reference.messageId);
+      return `${nameOf(message)}${target === undefined ? "" : ` (répond à ${nameOf(target)})`} : ${message.content.slice(0, 300)}`;
+    })
     .join("\n");
 });
 
