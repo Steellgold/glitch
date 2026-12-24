@@ -19,9 +19,9 @@ export const nurse = defineNpc({
   spontaneousRate: 0.2,
   cooldownMinutes: 90,
   voice: {
-    model: "fr_FR-mls-medium",
-    rate: 0.95,
-    speaker: 9,
+    model: "fr_FR-siwis-low",
+    rate: 0.92,
+    pitch: 1.06,
     key: "nurse"
   },
   lines: {

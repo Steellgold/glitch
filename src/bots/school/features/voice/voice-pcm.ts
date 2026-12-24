@@ -1,3 +1,28 @@
+/**
+ * Change the pitch of a mono 16-bit PCM WAV file with a 44-byte header (what Piper writes) by playing it faster or slower
+ * (linear interpolation); the clip gets shorter or longer by the same factor, which the caller compensates when rendering.
+ */
+export const shiftPitch = (wav: Uint8Array, factor: number) => {
+  const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+  const count = (wav.length - 44) >> 1;
+  const length = Math.floor((count - 1) / factor) + 1;
+  const out = new Uint8Array(44 + length * 2);
+  const outView = new DataView(out.buffer);
+  out.set(wav.subarray(0, 44));
+  outView.setUint32(4, 36 + length * 2, true);
+  outView.setUint32(40, length * 2, true);
+
+  for (let index = 0; index < length; index += 1) {
+    const position = index * factor;
+    const base = Math.floor(position);
+    const first = view.getInt16(44 + base * 2, true);
+    const second = base + 1 < count ? view.getInt16(44 + (base + 1) * 2, true) : first;
+    outView.setInt16(44 + index * 2, Math.round(first + (second - first) * (position - base)), true);
+  }
+
+  return out;
+};
+
 /** Discord voice wants raw 48 kHz stereo 16-bit little-endian PCM when no ffmpeg is there to decode a file */
 const DISCORD_RATE = 48_000;
 

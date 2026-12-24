@@ -17,9 +17,9 @@ export const librarian = defineNpc({
   spontaneousRate: 0.2,
   cooldownMinutes: 90,
   voice: {
-    model: "fr_FR-mls-medium",
-    rate: 1,
-    speaker: 4,
+    model: "fr_FR-siwis-low",
+    rate: 0.92,
+    pitch: 0.94,
     key: "librarian"
   },
   lines: {

@@ -21,6 +21,7 @@ export const tom = defineNpc({
   voice: {
     model: "fr_FR-tom-medium",
     rate: 1.1,
+    pitch: 1.05,
     key: "tom"
   },
   lines: {

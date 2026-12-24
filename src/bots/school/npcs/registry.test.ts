@@ -69,11 +69,11 @@ describe("personalities", () => {
 });
 
 describe("voices", () => {
-  const known = ["fr_FR-gilles-low", "fr_FR-siwis-low", "fr_FR-mls-medium", "fr_FR-tom-medium"];
+  const known = ["fr_FR-gilles-low", "fr_FR-siwis-low", "fr_FR-tom-medium"];
   const core = ALL_NPCS.filter((npc) => npc.kind !== "staff" || npc.interludes !== undefined);
 
   it("never gives two characters of the core cast the same voice", () => {
-    const voices = core.map((npc) => `${npc.voice.model}#${String(npc.voice.speaker ?? "")}`);
+    const voices = core.map((npc) => `${npc.voice.model}#${String(npc.voice.speaker ?? "")}#${String(npc.voice.pitch ?? 1)}`);
     assert.strictEqual(new Set(voices).size, voices.length);
   });
 

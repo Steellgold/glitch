@@ -19,9 +19,9 @@ export const zoe = defineNpc({
   spontaneousRate: 0.25,
   cooldownMinutes: 25,
   voice: {
-    model: "fr_FR-mls-medium",
+    model: "fr_FR-siwis-low",
     rate: 1,
-    speaker: 2,
+    pitch: 1.15,
     key: "zoe"
   },
   lines: {

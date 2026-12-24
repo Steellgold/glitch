@@ -19,9 +19,9 @@ export const cook = defineNpc({
   spontaneousRate: 0.2,
   cooldownMinutes: 120,
   voice: {
-    model: "fr_FR-mls-medium",
+    model: "fr_FR-gilles-low",
     rate: 0.95,
-    speaker: 6,
+    pitch: 1.08,
     key: "cook"
   },
   lines: {

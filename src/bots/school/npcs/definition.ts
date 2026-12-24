@@ -35,6 +35,8 @@ export type VoiceProfile = {
   readonly model: string;
   /** Speech rate multiplier (1 is the model default) */
   readonly rate: number;
+  /** Pitch multiplier (1 is the model default): above 1 is higher, below 1 is deeper, at the same speed; lets one model serve several characters */
+  readonly pitch?: number;
   /** Numeric speaker id inside a multi-speaker model (the model's speaker_id_map); omitted for single-speaker models */
   readonly speaker?: number;
   /** Stable key that separates the audio cache of two voices */

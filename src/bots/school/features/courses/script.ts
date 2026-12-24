@@ -168,10 +168,11 @@ Rules:
 - If the sources contradict each other on an important fact, set "sourcesAgree" to false.
 - The spoken text (intro, parts[0..2], conclusion) must total between 650 and 780 words: a hook, three clear parts with a checkpoint each, then a conclusion. Write it to be read aloud, without lists or markdown.
 - 4 to 6 slides: a short title and 2 to 4 short bullets. Bullets may use formatting: **bold** for a key term, *italic* for a foreign word or work title, ==highlight== for THE thing to remember, ~~strikethrough~~ for a false common belief. No other markdown. Set "illustration": true on one or two slides where the article's photo helps understanding (at most two).
-- Two interruption questions for two different students, chosen from those below and suited to their personalities. "question" is spoken by the student (one or two sentences, starting with an interruption such as "Wait, please, sir!"), "teacherAnswer" is the teacher's spoken answer (3 to 4 sentences), "referenceAnswer" is the true answer in one sentence, verifiable in the sources.
+- Two interruption questions for two different students, chosen from those below and suited to their personalities. "question" is spoken by the student (one or two sentences, starting with an interruption such as "Attendez, monsieur, s'il vous plaît !"), "teacherAnswer" is the teacher's spoken answer (3 to 4 sentences), "referenceAnswer" is the true answer in one sentence, verifiable in the sources.
 Available students:
 ${studentsText}
 
+Language: every text value of the JSON (course, slides, questions, answers, homework) is in French, with no English word or sentence. Only the keys of the JSON stay in English.
 Reply format: a single JSON object with exactly these keys ("studentId" is the exact id of a student from the list):
 {
   "sourcesAgree": true,

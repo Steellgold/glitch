@@ -66,7 +66,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const today = (now: number) => new Date(now).toISOString().slice(0, 10);
 
-const instructionsFor = (input: GenerateInput) => `${input.instructions}\n\n${respondIn(input.outputLanguage)}`;
+const instructionsFor = (input: GenerateInput) => `${input.instructions}\n\n${respondIn(input.outputLanguage)} Never mix two languages in one message.`;
 
 const requestTimeout = (input: GenerateInput) => Duration.millis(input.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS);
 

@@ -19,9 +19,9 @@ export const caretaker = defineNpc({
   spontaneousRate: 0.2,
   cooldownMinutes: 120,
   voice: {
-    model: "fr_FR-mls-medium",
+    model: "fr_FR-gilles-low",
     rate: 0.9,
-    speaker: 8,
+    pitch: 0.9,
     key: "caretaker"
   },
   lines: {

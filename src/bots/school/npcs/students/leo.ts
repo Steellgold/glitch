@@ -19,9 +19,9 @@ export const leo = defineNpc({
   spontaneousRate: 0.2,
   cooldownMinutes: 25,
   voice: {
-    model: "fr_FR-mls-medium",
+    model: "fr_FR-tom-medium",
     rate: 1,
-    speaker: 10,
+    pitch: 0.95,
     key: "leo"
   },
   lines: {

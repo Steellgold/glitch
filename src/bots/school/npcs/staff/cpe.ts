@@ -19,9 +19,9 @@ export const cpe = defineNpc({
   spontaneousRate: 0.2,
   cooldownMinutes: 90,
   voice: {
-    model: "fr_FR-mls-medium",
+    model: "fr_FR-tom-medium",
     rate: 1,
-    speaker: 7,
+    pitch: 0.85,
     key: "cpe"
   },
   lines: {

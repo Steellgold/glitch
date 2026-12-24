@@ -19,9 +19,9 @@ export const max = defineNpc({
   spontaneousRate: 0.15,
   cooldownMinutes: 35,
   voice: {
-    model: "fr_FR-mls-medium",
+    model: "fr_FR-tom-medium",
     rate: 0.9,
-    speaker: 3,
+    pitch: 1.18,
     key: "max"
   },
   lines: {
