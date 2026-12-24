@@ -8,7 +8,7 @@ Group of Discord bots playing a school. Start with `BOTS=school` or `BOTS=glitch
 - Max 10 consecutive agent messages without a human in the same place; shared SQLite counter reset by a human message.
 - No channel, role or webhook creation; only course threads are allowed.
 - No mentions in sent messages (`allowedMentions: { parse: [] }`).
-- Voice only in existing voice channels of the AGENTS and VOCAUX categories (`AUTHORIZED_VOICE_CATEGORIES`). No DMs.
+- Voice only in existing voice channels of the audio category (`AUTHORIZED_VOICE_CATEGORIES`): drawn at random where everyone fits, or chosen with `/cours salon`. No DMs.
 - In the AGENTS category, answer mentions and direct replies. Elsewhere, do nothing.
 - Remember what humans say only in the class channel.
 
@@ -17,10 +17,10 @@ Group of Discord bots playing a school. Start with `BOTS=school` or `BOTS=glitch
 1. Supervisor `src/bots/school/supervisor.ts` opens the database, loads about 110 topics and starts the teacher first.
 2. Other NPCs start once the teacher is ready. If the teacher stops, all school bots stop.
 3. No teacher token: nothing starts.
-4. Course schedule: `/config planning`, default about every 3 hours from 9:00 to 17:00 Paris time. `/cours` starts one immediately. One course at a time.
+4. Course schedule: `/config planning`, default about every 3 hours from 9:00 to 17:00 Paris time. `/cours` starts one as a scheduled one: preparation, then the class starts five minutes later. One course at a time.
 5. T-10 min: script written from Exa web sources, slides drawn locally, voices synthesized with Piper.
-6. T-5 min: class channel announcement, teacher joins voice and sets status `Cours : <sujet>`. Some students arrive early.
-7. Course: thread `Session du <date> : <sujet>`, 8 turns with slides and voice. Late students, staff visits or alerts can occur in 70% of courses.
+6. T-5 min: class channel announcement, teacher joins the course voice channel and sets status `Cours : <sujet>`. Some students arrive early.
+7. Course: thread `Session du <date> : <sujet>`, 8 turns with slides and voice. Late students, staff visits or alerts can occur in 70% of courses. A visitor joins the room for the scene (entrance, student answer, spoken closing), then leaves.
 8. End: voice status cleared, bots leave voice. `/interro` quizzes students.
 
 ## Speech and memory
@@ -82,7 +82,7 @@ Model students arrive early more often; rowdy students arrive late more often.
 
 | Command | Access | Effect |
 | --- | --- | --- |
-| `/cours [sujet]` | Manage Server | Start a course now, named or random subject |
+| `/cours [sujet] [salon]` | Manage Server | Start a course now: named or random subject, random audio-category channel or a chosen voice channel |
 | `/pause` | Manage Server | Pause or reopen school |
 | `/config comportement\|ia\|planning` | Everyone, owner confirms | Limits, visits, alerts, AI budgets, schedule, time zone |
 | `/interro` | Everyone | Grade notebooks |

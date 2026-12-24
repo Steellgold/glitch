@@ -158,7 +158,7 @@ export const messagesTrigger = Effect.gen(function* () {
         const courseRequest = npc.kind === "teacher" ? parseCourseRequest(message.content) : undefined;
 
         if (courseRequest !== undefined) {
-          const outcome = yield* requestCourse(courseRequest.subject);
+          const outcome = yield* requestCourse(courseRequest.subject, undefined);
           const text =
             outcome === "started"
               ? `Très bien, je prépare un cours${courseRequest.subject === undefined ? "" : ` sur « ${courseRequest.subject} »`}. Je préviens la classe dès qu'il commence.`

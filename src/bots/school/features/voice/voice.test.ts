@@ -1,9 +1,9 @@
 import type { VoiceRoom } from "#school/features/voice/voice-rooms";
 import { assert, describe, it } from "@effect/vitest";
-import { wavToDiscordPcm } from "#school/features/voice/voice-pcm";
+import { shiftPitch, wavToDiscordPcm } from "#school/features/voice/voice-pcm";
 import { firstWaitMs, isExplicitAnswer, pleadDelayMs, pleadLine } from "#school/features/voice/voice-question";
 import { pickVoiceRoom } from "#school/features/voice/voice-rooms";
-import { audioCacheKey, wavDurationMs } from "#school/features/voice/voice-tts";
+import { audioCacheKey, spokenText, wavDurationMs } from "#school/features/voice/voice-tts";
 import { Effect } from "effect";
 
 const room = (overrides: Partial<VoiceRoom>): VoiceRoom => ({
@@ -197,5 +197,28 @@ describe("wav to Discord pcm", () => {
   it("resamples a mono file to one second of 48 kHz stereo and refuses other files", () => {
     assert.strictEqual(wavToDiscordPcm(monoWav(1, 22_050)).length, 48_000 * 4);
     assert.throws(() => wavToDiscordPcm(Buffer.from("not a wav file, long enough to pass the size check............")));
+  });
+});
+
+describe("spoken text", () => {
+  it("removes the markdown, links, mentions, emojis and stage directions", () => {
+    assert.strictEqual(spokenText("> **Attention** : lisez https://exemple.fr/a <#123> maintenant 😀"), "Attention : lisez maintenant");
+    assert.strictEqual(spokenText("### Partie 1\n\nUn *mot* clé."), "Partie 1 Un mot clé.");
+    assert.strictEqual(spokenText("*je m'approche de Max* Viens avec moi."), "Viens avec moi.");
+  });
+});
+
+describe("pitch shift", () => {
+  it("shortens the clip by the pitch factor and keeps a valid header", () => {
+    const wav = new Uint8Array(44 + 2000);
+    const view = new DataView(wav.buffer);
+    view.setUint32(0, 0x52_49_46_46, false);
+    view.setUint32(8, 0x57_41_56_45, false);
+    view.setUint32(28, 1000, true);
+    view.setUint32(40, 2000, true);
+    const higher = shiftPitch(wav, 2);
+    assert.strictEqual((higher.length - 44) / 2, 500);
+    assert.strictEqual(new DataView(higher.buffer).getUint32(40, true), 1000);
+    assert.strictEqual(wavDurationMs(higher) * 2, wavDurationMs(wav));
   });
 });

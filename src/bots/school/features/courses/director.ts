@@ -40,8 +40,8 @@ export const readingDelayMs = (text: string) => Math.min(45_000, Math.max(4_000,
 export const pickGuest = (staff: readonly NpcDefinition[], topic: Topic) =>
   staff.find((member) => member.subjects.some((subject) => topic.category.includes(subject) || topic.label.toLowerCase().includes(subject)));
 
-/** Prepare and give one course: sources, script, slides, audio, thread, then the lesson turn by turn (startAt undefined: right now) */
-export const runCourse = Effect.fn("runCourse")(function* (startAt: number | undefined, requestedSubject?: string) {
+/** Prepare and give one course: sources, script, slides, audio, thread, then the lesson turn by turn (startAt undefined: a human asked for it, it starts five minutes after the preparation) */
+export const runCourse = Effect.fn("runCourse")(function* (startAt: number | undefined, requestedSubject?: string, requestedRoomId?: string) {
   const children = yield* Children;
   const db = yield* SchoolDb;
   const ai = yield* SchoolAi;
@@ -212,23 +212,27 @@ export const runCourse = Effect.fn("runCourse")(function* (startAt: number | und
     sessionId
   );
 
-  // Draw an existing voice channel (never create one), or skip the course:
+  // Get the course room (the one a human chose, or one drawn in the audio category), or skip the course:
   let roomId: string | undefined;
 
   if (voiceMode) {
-    const picked = yield* children.request(
-      teacher.id,
-      {
-        type: "pickVoiceRoom",
-        botsNeeded: readyIds.length
-      },
-      ORDER_TIMEOUT_MS
-    );
+    const picked = yield* children
+      .request(
+        teacher.id,
+        {
+          type: "courseRoom",
+          // The teacher, the students and one visitor:
+          botsNeeded: onlineStudents.length + 2,
+          ...(requestedRoomId === undefined ? {} : { forcedRoomId: requestedRoomId })
+        },
+        ORDER_TIMEOUT_MS
+      )
+      .pipe(Effect.catch((error) => Effect.as(Effect.logWarning(`Course room unavailable: ${error.message}`), undefined)));
 
     if (picked === undefined || picked === "none") {
       yield* releaseTopic(topic.slug);
       yield* db.run("UPDATE lesson_sessions SET status = 'skipped' WHERE id = ?", sessionId);
-      return yield* Effect.logWarning("Course skipped: no eligible voice channel");
+      return yield* Effect.logWarning("Course skipped: no voice room");
     }
 
     roomId = picked;
@@ -289,11 +293,15 @@ export const runCourse = Effect.fn("runCourse")(function* (startAt: number | und
   // Who comes early, who comes late (most courses: nobody):
   const arrivals = yield* planArrivals(onlineStudents);
 
-  // Announce five minutes before the start with the meeting place (no mention), the teacher already in the room, then wait for the start (a human request starts at once):
-  if (startAt !== undefined) {
-    yield* Effect.sleep(Math.max(0, startAt - ANNOUNCEMENT_MS - (yield* Clock.currentTimeMillis)));
+  // A course asked for by a human follows the same path as a scheduled one: the start is five minutes after the end of the preparation:
+  const start = startAt ?? (yield* Clock.currentTimeMillis) + ANNOUNCEMENT_MS;
+
+  // Announce five minutes before the start with the meeting place (no mention), the teacher already in the room, then wait for the start:
+  {
+    yield* Effect.sleep(Math.max(0, start - ANNOUNCEMENT_MS - (yield* Clock.currentTimeMillis)));
     yield* openRoom;
-    const place = roomId === undefined || !voiceMode ? "ici même, dans le fil du cours" : `dans le salon vocal <#${roomId}>, le fil du cours s'ouvrira ici`;
+    const place =
+      roomId === undefined || !voiceMode ? "dans le fil du cours, qui s'ouvrira ici" : `dans le salon vocal <#${roomId}>, le fil du cours s'ouvrira ici`;
     yield* children
       .request(
         teacher.id,
@@ -309,13 +317,13 @@ export const runCourse = Effect.fn("runCourse")(function* (startAt: number | und
       .pipe(Effect.catch((error) => Effect.logWarning(`Announcement not sent: ${error.message}`)));
     // Some students come early and chat with the teacher, waiting a little between them (only when the room is open and there is time):
     for (const student of arrivals.early) {
-      if (!voiceMode || roomId === undefined || startAt - (yield* Clock.currentTimeMillis) < EARLY_MIN_REMAINING_MS) break;
+      if (!voiceMode || roomId === undefined || start - (yield* Clock.currentTimeMillis) < EARLY_MIN_REMAINING_MS) break;
 
       yield* Effect.sleep((5 + Math.floor((yield* Random.next) * 40)) * 1000);
       if (yield* playEarlyArrival({ roomId, tts, teacher }, student).pipe(Effect.catch(() => Effect.succeed(false)))) joined.push(student.id);
     }
 
-    yield* Effect.sleep(Math.max(0, startAt - (yield* Clock.currentTimeMillis)));
+    yield* Effect.sleep(Math.max(0, start - (yield* Clock.currentTimeMillis)));
   }
 
   // Open the course thread (the only Discord write of the school, checked by the charter), and use the topic for good:
@@ -335,28 +343,11 @@ export const runCourse = Effect.fn("runCourse")(function* (startAt: number | und
   }
 
   yield* markTopicUsed(topic.slug, sessionId, JSON.stringify(sources));
-  // A course asked for by a human starts at once: tell the class where it is:
-  if (startAt === undefined) {
-    yield* children
-      .request(
-        teacher.id,
-        {
-          type: "say",
-          channelId: parentChannelId,
-          text: `Un cours commence : **${topic.label}**. Rendez-vous dans le fil <#${threadId}>.`,
-          files: [],
-          scopeIds: [`channel:${parentChannelId}`]
-        },
-        ORDER_TIMEOUT_MS
-      )
-      .pipe(Effect.catch((error) => Effect.logWarning(`Announcement not sent: ${error.message}`)));
-  }
-
   yield* db.run("UPDATE lesson_sessions SET status = 'running', thread_id = ?, voice_channel_id = ? WHERE id = ?", threadId, roomId ?? null, sessionId);
 
-  // Everyone online joins the voice channel, one after the other:
+  // The teacher and the students join the voice channel, one after the other (the staff only comes for its own scene, then leaves):
   yield* openRoom;
-  const participants = ALL_NPCS.filter((npc) => readyIds.includes(npc.id));
+  const participants = ALL_NPCS.filter((npc) => readyIds.includes(npc.id) && (npc.kind === "teacher" || npc.kind === "student"));
 
   if (roomId !== undefined) {
     for (const npc of participants) {
@@ -554,7 +545,7 @@ export const courseLoop = Effect.gen(function* () {
         if (changes === 0) return yield* Effect.sleep("1 minute");
       }
 
-      yield* runCourse(requested === undefined ? startAt : undefined, requested?.subject).pipe(
+      yield* runCourse(requested === undefined ? startAt : undefined, requested?.subject, requested?.roomId).pipe(
         Effect.catchCause((cause) => Effect.logError("Course failed:", cause)),
         Effect.ensuring(db.run("DELETE FROM settings WHERE key = 'course_busy'").pipe(Effect.ignore))
       );

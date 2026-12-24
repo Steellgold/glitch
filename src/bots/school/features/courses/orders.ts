@@ -140,7 +140,8 @@ export const ordersTrigger = Effect.gen(function* () {
       return undefined;
     }
     if (order.type === "join") {
-      yield* player.join(order.channelId);
+      // Everyone but the teacher joins muted, and unmutes only to speak:
+      yield* player.join(order.channelId, npc.kind !== "teacher");
       return undefined;
     }
     if (order.type === "leave") {
@@ -179,9 +180,24 @@ export const ordersTrigger = Effect.gen(function* () {
       return undefined;
     }
 
-    // Draw an existing voice channel where everyone fits, in an authorized category:
-    if (order.type === "pickVoiceRoom") {
+    // Give the course voice room: the one a human chose (checked), or one drawn at random among the existing rooms of the audio category where everyone fits:
+    if (order.type === "courseRoom") {
       const rooms = yield* listVoiceRooms();
+
+      if (order.forcedRoomId !== undefined) {
+        const forced = rooms.find((room) => room.id === order.forcedRoomId);
+
+        if (forced === undefined || forced.categoryId === null || !AUTHORIZED_VOICE_CATEGORIES.includes(forced.categoryId)) {
+          return yield* new OrderRefusedError({ reason: "The chosen voice channel is not in the audio category" });
+        }
+
+        if (!forced.canView || !forced.canConnect || !forced.canSpeak) return yield* new OrderRefusedError({
+          reason: "The bots cannot join and speak in the chosen voice channel"
+        });
+
+        return forced.id;
+      }
+
       const room = yield* pickVoiceRoom(rooms, {
         authorizedCategories: AUTHORIZED_VOICE_CATEGORIES,
         botsNeeded: order.botsNeeded

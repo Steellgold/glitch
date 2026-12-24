@@ -5,7 +5,7 @@ Read [docs/school.md](../../../docs/school.md).
 - Answer humans only, never bots or webhooks.
 - Max 10 consecutive agent messages without a human per location; shared SQLite counter reset by a human message.
 - No channel, role or webhook creation except course threads. No mentions in messages (`allowedMentions: { parse: [] }`).
-- Voice only in existing channels of the AGENTS and VOCAUX categories. No DMs.
+- Voice only in existing channels of the audio category (random, or chosen with `/cours salon`). Everyone but the teacher joins muted and unmutes only to speak; nobody is deafened. Staff join the room only for their own scene. No DMs.
 - Outside the AGENTS category, do nothing unless explicitly `@` mentioned. In the AGENTS category, answer mentions and direct replies.
 - Remember human messages only in the class channel.
 - Prompts and tool descriptions are English; Discord text, prepared lines, statuses and generated courses are French by default through `outputLanguage`/`respondIn()`. Change prompts only when explicitly asked.

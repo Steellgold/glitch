@@ -23,9 +23,10 @@ export type OrderInput = Order extends infer O
     : never
   : never;
 
-/** A human request for a course, with the subject asked for if any */
+/** A human request for a course, with the subject and the voice room asked for if any */
 export type CourseRequest = {
   readonly subject?: string;
+  readonly roomId?: string;
 };
 
 /** The NPC processes: one child process per bot, each with its own token only */
@@ -89,7 +90,10 @@ export class Children extends Context.Service<
             if (loaded === undefined) start(npc.id, process.env[npc.tokenEnv] ?? "");
             else loaded.send({ type: "go" });
           }
-          if (event.type === "requestCourse") Queue.offerUnsafe(courseRequests, event.subject === undefined ? {} : { subject: event.subject });
+          if (event.type === "requestCourse") Queue.offerUnsafe(courseRequests, {
+            ...(event.subject === undefined ? {} : { subject: event.subject }),
+            ...(event.roomId === undefined ? {} : { roomId: event.roomId })
+          });
 
           if (event.type === "reply") {
             const waiting = pending.get(event.id);

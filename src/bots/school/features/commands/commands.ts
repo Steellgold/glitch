@@ -12,7 +12,7 @@ import { RESETTABLE_TABLES, SchoolDb } from "#school/integrations/database";
 import { ALL_NPCS, schoolTeacher as teacher } from "#school/npcs/registry";
 import { tryDiscord } from "#shared/discord/client";
 import { trigger } from "#shared/triggers";
-import { ContainerBuilder, LabelBuilder, ModalBuilder, PermissionFlagsBits, SectionBuilder, SeparatorBuilder, SlashCommandBuilder, TextDisplayBuilder, TextInputBuilder, TextInputStyle, ThumbnailBuilder } from "discord.js";
+import { ChannelType, ContainerBuilder, LabelBuilder, ModalBuilder, PermissionFlagsBits, SectionBuilder, SeparatorBuilder, SlashCommandBuilder, TextDisplayBuilder, TextInputBuilder, TextInputStyle, ThumbnailBuilder } from "discord.js";
 import { Effect, Schema } from "effect";
 
 const students = ALL_NPCS.filter((npc) => npc.kind === "student");
@@ -34,6 +34,9 @@ const commandDefinitions = [
     .setName("cours")
     .setDescription("Demande au professeur de donner un cours maintenant")
     .addStringOption((option) => option.setName("sujet").setDescription("Le sujet du cours (au hasard par défaut)").setMaxLength(60))
+    .addChannelOption((option) =>
+      option.setName("salon").setDescription("Un salon vocal précis pour le cours (au hasard par défaut)").addChannelTypes(ChannelType.GuildVoice)
+    )
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   new SlashCommandBuilder()
     .setName("pause")
@@ -178,7 +181,7 @@ export const commandsTrigger = Effect.gen(function* () {
 
           const asked = interaction.options.getString("sujet");
           const subject = asked === null ? undefined : cleanSubject(asked);
-          const outcome = yield* requestCourse(subject);
+          const outcome = yield* requestCourse(subject, interaction.options.getChannel("salon")?.id);
 
           if (outcome === "paused") return yield* reply(interaction, "L'école est en pause.", true);
           if (outcome === "busy") return yield* reply(interaction, "Un cours est déjà en préparation ou en cours : attends qu'il soit fini.", true);

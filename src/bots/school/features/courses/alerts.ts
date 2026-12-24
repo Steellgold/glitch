@@ -1,6 +1,7 @@
 import type { VoiceTts } from "#school/features/voice/voice-tts";
 import type { NpcDefinition } from "#school/npcs/definition";
 import { schoolEnv } from "#school/env";
+import { joinRoom, leaveRoom } from "#school/features/courses/interlude";
 import { SchoolAi } from "#school/integrations/ai";
 import { Children } from "#school/supervisor/children";
 import { Effect, Random } from "effect";
@@ -88,6 +89,9 @@ export const playAlert = Effect.fn("playAlert")(function* (input: {
 
   if (alert === undefined || student === undefined || announcer === undefined) return 0;
 
+  // The announcer is in the voice room only for the alert (undefined when it could not join: the alert stays in text):
+  const roomId = (yield* joinRoom(announcer.id, input.roomId)) ? input.roomId : undefined;
+
   // Say a line in the thread and, with a voice room, in the voice channel (or wait as long as a reader would):
   const deliver = (speaker: NpcDefinition, text: string) =>
     Effect.gen(function* () {
@@ -102,16 +106,16 @@ export const playAlert = Effect.fn("playAlert")(function* (input: {
         },
         ORDER_TIMEOUT_MS
       );
-      const clip = input.roomId === undefined ? undefined : yield* input.tts.render(speaker.voice, text).pipe(Effect.catch(() => Effect.succeed(undefined)));
+      const clip = roomId === undefined ? undefined : yield* input.tts.render(speaker.voice, text).pipe(Effect.catch(() => Effect.succeed(undefined)));
       const speak =
-        clip === undefined || input.roomId === undefined
+        clip === undefined || roomId === undefined
           ? Effect.sleep(readingDelayMs(text))
           : children.request(
               speaker.id,
               {
                 type: "play",
                 file: clip.file,
-                scopeId: `voice:${input.roomId}`
+                scopeId: `voice:${roomId}`
               },
               clip.durationMs + ORDER_TIMEOUT_MS
             );
@@ -122,38 +126,43 @@ export const playAlert = Effect.fn("playAlert")(function* (input: {
       yield* Effect.sleep("2 seconds");
     });
 
-  // The sounds come first, played by the announcer in the voice channel (a missing file or player only skips the sound):
-  if (input.roomId !== undefined) {
-    for (const file of availableSounds(alert, soundsDir)) {
-      yield* children
-        .request(
-          announcer.id,
-          {
-            type: "play",
-            file,
-            scopeId: `voice:${input.roomId}`
-          },
-          SOUND_TIMEOUT_MS
-        )
-        .pipe(Effect.catch((error) => Effect.logWarning(`Alert sound skipped: ${error.message}`)));
+  try {
+    // The sounds come first, played by the announcer in the voice channel (a missing file or player only skips the sound):
+    if (roomId !== undefined) {
+      for (const file of availableSounds(alert, soundsDir)) {
+        yield* children
+          .request(
+            announcer.id,
+            {
+              type: "play",
+              file,
+              scopeId: `voice:${roomId}`
+            },
+            SOUND_TIMEOUT_MS
+          )
+          .pipe(Effect.catch((error) => Effect.logWarning(`Alert sound skipped: ${error.message}`)));
+      }
     }
+
+    // The announcement: the title is fixed by the code, the words are the announcer's:
+    const spoken = yield* ai.generate({
+      npcId: announcer.id,
+      instructions: `${announcer.persona}\nYou are announcing an alert to the whole school, in the middle of class. ${alert.instructions} At most two sentences, in character, without markdown or lists.`,
+      conversation: "Make your announcement."
+    });
+    const announcement = `**${alert.title}** ${spoken.text}`;
+    yield* deliver(announcer, announcement);
+
+    // One student reacts according to its conduct:
+    const reaction = yield* ai.generate({
+      npcId: student.id,
+      instructions: `${student.persona}\nAn alert has just been announced. ${student.conduct === "rowdy" ? "You make a joke or a cheeky remark (never rude or mean) despite the danger." : "You obey calmly or worry politely, like a good student."} One or two sentences, without markdown or lists.`,
+      conversation: `${announcer.displayName} just announced: "${announcement}" React to it.`
+    });
+    yield* deliver(student, reaction.text);
+  } finally {
+    yield* leaveRoom(announcer.id);
   }
 
-  // The announcement: the title is fixed by the code, the words are the announcer's:
-  const spoken = yield* ai.generate({
-    npcId: announcer.id,
-    instructions: `${announcer.persona}\nYou are announcing an alert to the whole school, in the middle of class. ${alert.instructions} At most two sentences, in character, without markdown or lists.`,
-    conversation: "Make your announcement."
-  });
-  const announcement = `**${alert.title}** ${spoken.text}`;
-  yield* deliver(announcer, announcement);
-
-  // One student reacts according to its conduct:
-  const reaction = yield* ai.generate({
-    npcId: student.id,
-    instructions: `${student.persona}\nAn alert has just been announced. ${student.conduct === "rowdy" ? "You make a joke or a cheeky remark (never rude or mean) despite the danger." : "You obey calmly or worry politely, like a good student."} One or two sentences, without markdown or lists.`,
-    conversation: `${announcer.displayName} just announced: "${announcement}" React to it.`
-  });
-  yield* deliver(student, reaction.text);
   return ALERT_TURNS;
 });

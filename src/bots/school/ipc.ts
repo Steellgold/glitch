@@ -24,11 +24,12 @@ export const Order = Schema.Union([
     id: Schema.String,
     name: Schema.String
   }),
-  // Draw an eligible existing voice channel (the teacher only); the reply holds its ID, or "none":
+  // Draw an existing voice room of the audio category where the bots fit, or check the room a human chose (the teacher only); the reply holds its ID, or "none":
   Schema.Struct({
-    type: Schema.Literal("pickVoiceRoom"),
+    type: Schema.Literal("courseRoom"),
     id: Schema.String,
-    botsNeeded: Schema.Number
+    botsNeeded: Schema.Number,
+    forcedRoomId: Schema.optionalKey(Schema.String)
   }),
   // Read the messages humans wrote in a channel after the given message (the teacher only); the reply holds a JSON list of texts:
   Schema.Struct({
@@ -70,10 +71,11 @@ export const NpcEvent = Schema.Union([
     data: Schema.optionalKey(Schema.String),
     error: Schema.optionalKey(Schema.String)
   }),
-  // A human asked the teacher for a course now (the subject is whatever the human asked for, if anything):
+  // A human asked the teacher for a course now (the subject and the voice room are whatever the human asked for, if anything):
   Schema.Struct({
     type: Schema.Literal("requestCourse"),
-    subject: Schema.optionalKey(Schema.String)
+    subject: Schema.optionalKey(Schema.String),
+    roomId: Schema.optionalKey(Schema.String)
   })
 ]);
 

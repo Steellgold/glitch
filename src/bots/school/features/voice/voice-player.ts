@@ -17,7 +17,8 @@ export class VoicePlayer extends Context.Service<
   {
     /** True when voice is turned on (otherwise the school speaks in text only) */
     readonly available: boolean;
-    readonly join: (channelId: string) => Effect.Effect<void, VoiceError>;
+    /** Join a voice channel; a muted bot unmutes itself only while a clip plays */
+    readonly join: (channelId: string, muted: boolean) => Effect.Effect<void, VoiceError>;
     /** Play a 16-bit PCM WAV clip and finish when it ends */
     readonly play: (file: string) => Effect.Effect<void, VoiceError>;
     readonly leave: () => Effect.Effect<void>;
@@ -30,10 +31,12 @@ export class VoicePlayer extends Context.Service<
       const client = yield* DiscordClient;
       const player = createAudioPlayer();
       let connection: VoiceConnection | undefined;
+      // True for a bot that stays muted except while it speaks:
+      let mutedByDefault = false;
 
       const voiceError = (message: string) => (cause: unknown) => new VoiceError({ message, cause });
 
-      const join = Effect.fn("VoicePlayer.join")(function* (channelId: string) {
+      const join = Effect.fn("VoicePlayer.join")(function* (channelId: string, muted: boolean) {
         if (!enabled) return yield* new VoiceError({
           message: "Voice is turned off (SCHOOL_VOICE_ENABLED)",
           cause: new Error("voice disabled")
@@ -46,15 +49,17 @@ export class VoicePlayer extends Context.Service<
           cause: new Error(channelId)
         });
 
-        // Join muted for the others' sake (deaf: the bot never listens), then wait until the connection is ready:
+        // Join (muted unless it is the teacher, never deafened: a deafened bot looks like it ignores the course), then wait until the connection is ready:
         connection?.destroy();
         const joined = joinVoiceChannel({
           channelId,
           guildId: channel.guild.id,
           adapterCreator: channel.guild.voiceAdapterCreator,
-          selfDeaf: true
+          selfDeaf: false,
+          selfMute: muted
         });
         connection = joined;
+        mutedByDefault = muted;
         yield* Effect.tryPromise({
           try: () => entersState(joined, VoiceConnectionStatus.Ready, JOIN_TIMEOUT_MS),
           catch: voiceError("Could not join the voice channel")
@@ -68,6 +73,20 @@ export class VoicePlayer extends Context.Service<
           cause: new Error("not joined")
         });
 
+        const current = connection;
+        // Unmute for the time of the clip, and mute again after it (the connection signals the change and is ready again at once):
+        const setMute = (selfMute: boolean) =>
+          mutedByDefault
+            ? Effect.tryPromise({
+                try: async () => {
+                  current.rejoin({ ...current.joinConfig, selfMute });
+                  await entersState(current, VoiceConnectionStatus.Ready, JOIN_TIMEOUT_MS);
+                },
+                catch: voiceError("Changing the microphone failed")
+              })
+            : Effect.void;
+
+        yield* setMute(false);
         yield* Effect.tryPromise({
           try: async () => {
             player.play(createAudioResource(Readable.from([wavToDiscordPcm(readFileSync(file))]), { inputType: StreamType.Raw }));
@@ -75,7 +94,7 @@ export class VoicePlayer extends Context.Service<
             await entersState(player, AudioPlayerStatus.Idle, PLAY_TIMEOUT_MS);
           },
           catch: voiceError("Playing the clip failed")
-        });
+        }).pipe(Effect.ensuring(setMute(true).pipe(Effect.ignore)));
       });
 
       const leave = Effect.fn("VoicePlayer.leave")(function* () {

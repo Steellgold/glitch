@@ -32,7 +32,7 @@ export const parseCourseRequest = (content: string) => {
 };
 
 /** Ask for a course now: one at a time, refused while another is in preparation or running (the claim is a row in the shared database) */
-export const requestCourse = Effect.fn("requestCourse")(function* (subject: string | undefined) {
+export const requestCourse = Effect.fn("requestCourse")(function* (subject: string | undefined, roomId: string | undefined) {
   if (yield* readFlag("paused")) return "paused" as const;
 
   const db = yield* SchoolDb;
@@ -43,7 +43,8 @@ export const requestCourse = Effect.fn("requestCourse")(function* (subject: stri
   yield* Effect.sync(() =>
     process.send?.({
       type: "requestCourse",
-      ...(subject === undefined ? {} : { subject })
+      ...(subject === undefined ? {} : { subject }),
+      ...(roomId === undefined ? {} : { roomId })
     })
   );
   return "started" as const;
